@@ -1,0 +1,147 @@
+/* ========================================
+   VARIABLES CSS PRINCIPALES
+   ======================================== */
+:root {
+    --primary-dark: #1D1D1B;
+    --primary-yellow: #FEC422;
+    --primary-white: #FFFFFF;
+    --primary-yellow-hover: #e6b31e;
+    --primary-dark-light: #2a2a28;
+    --text-muted: #6c757d;
+    --shadow-light: rgba(0,0,0,0.1);
+    --shadow-medium: rgba(0,0,0,0.15);
+    --shadow-heavy: rgba(0,0,0,0.3);
+    --border-radius: 15px;
+    --border-radius-small: 10px;
+    --transition: all 0.3s ease;
+}
+
+/* ========================================
+   ESTILOS BASE
+   ======================================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #f8f9fa;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    line-height: 1.6;
+    color: var(--primary-dark);
+}
+
+/* ========================================
+   UTILIDADES
+   ======================================== */
+.text-primary-yellow {
+    color: var(--primary-yellow) !important;
+}
+
+.text-primary-dark {
+    color: var(--primary-dark) !important;
+}
+
+.bg-primary-yellow {
+    background-color: var(--primary-yellow) !important;
+}
+
+.bg-primary-dark {
+    background-color: var(--primary-dark) !important;
+}
+
+/* ========================================
+   ANIMACIONES
+   ======================================== */
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes scaleIn {
+    from {
+        transform: scale(0.9);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* ========================================
+   RESPONSIVE BREAKPOINTS
+   ======================================== */
+
+/* Reducir márgenes del container para tablas más grandes */
+.container {
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+@media (min-width: 576px) {
+    .container {
+        max-width: 100%;
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
+
+@media (min-width: 768px) {
+    .container {
+        max-width: 100%;
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+}
+
+@media (min-width: 992px) {
+    .container {
+        max-width: 100%;
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+}
+
+@media (min-width: 1200px) {
+    .container {
+        max-width: 100%;
+        padding-left: 25px;
+        padding-right: 25px;
+    }
+}
+
+@media (min-width: 1400px) {
+    .container {
+        max-width: 100%;
+        padding-left: 30px;
+        padding-right: 30px;
+    }
+}
+
+/* Reducir márgenes de las filas */
+.row {
+    margin-left: -5px;
+    margin-right: -5px;
+}
+
+.row > * {
+    padding-left: 5px;
+    padding-right: 5px;
+}

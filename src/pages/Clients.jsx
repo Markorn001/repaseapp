@@ -1,0 +1,231 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Search, Eye, Edit, Trash2, Mail, User, Building } from 'lucide-react';
+import { API_URL } from '../config';
+import ReactPaginate from 'react-paginate';
+
+const Clients = () => {
+    const navigate = useNavigate();
+    const [clients, setClients] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState('');
+
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage] = useState(10);
+
+    useEffect(() => {
+        fetchClients();
+    }, []);
+
+    // Reset page when search changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm]);
+
+    const fetchClients = async () => {
+        try {
+            const response = await fetch(`${API_URL}/get_clients`);
+            const data = await response.json();
+            setClients(data);
+        } catch (error) {
+            console.error('Error fetching clients:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('¿Estás seguro de eliminar este cliente?')) return;
+
+        try {
+            const response = await fetch(`${API_URL}/delete_client/${id}`, {
+                method: 'DELETE'
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                fetchClients(); // Reload list
+            } else {
+                alert('Error al eliminar: ' + data.message);
+            }
+        } catch (error) {
+            console.error('Error deleting client:', error);
+            alert('Error de conexión');
+        }
+    };
+
+    const filteredClients = clients.filter(client =>
+        client.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (client.empresa && client.empresa.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+
+    // Pagination calculations
+    const indexOfLastItem = currentPage * itemsPerPage;
+    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+    const currentItems = filteredClients.slice(indexOfFirstItem, indexOfLastItem);
+
+    return (
+        <div className="container-fluid">
+            <div className="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h1 className="h3 mb-0 text-gray-800">Clientes</h1>
+                    <p className="text-muted mb-0">Gestiona tu cartera de clientes</p>
+                </div>
+                <button className="btn btn-primary" onClick={() => navigate('/clients/create')}>
+                    <Plus size={20} className="me-2" />
+                    Nuevo Cliente
+                </button>
+            </div>
+
+            <div className="card shadow-sm mb-4">
+                <div className="card-body">
+                    <div className="input-group">
+                        <span className="input-group-text bg-light border-end-0">
+                            <Search size={18} className="text-muted" />
+                        </span>
+                        <input
+                            type="text"
+                            className="form-control border-start-0"
+                            placeholder="Buscar clientes..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <div className="card shadow-sm">
+                <div className="card-header bg-primary text-white">
+                    <h5 className="card-title mb-0">
+                        <span className="me-2">☰</span> Lista de Clientes
+                    </h5>
+                </div>
+                <div className="card-body p-0">
+                    <div className="table-responsive">
+                        <table className="table table-hover table-striped mb-0 align-middle">
+                            <thead className="table-light">
+                                <tr>
+                                    <th className="py-3 px-4">ID</th>
+                                    <th className="py-3 px-4">Nombre / Empresa</th>
+                                    <th className="py-3 px-4">Contacto</th>
+                                    <th className="py-3 px-4">Email</th>
+                                    <th className="py-3 px-4">Origen</th>
+                                    <th className="py-3 px-4">Estado</th>
+                                    <th className="py-3 px-4 text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan="7" className="text-center py-5 text-muted">
+                                            <div className="spinner-border text-primary me-2" role="status">
+                                                <span className="visually-hidden">Loading...</span>
+                                            </div>
+                                            Cargando...
+                                        </td>
+                                    </tr>
+                                ) : filteredClients.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="7" className="text-center py-5 text-muted">
+                                            No hay clientes registrados aún.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    currentItems.map((client) => (
+                                        <tr key={client.id}>
+                                            <td className="px-4 fw-bold">#{client.id}</td>
+                                            <td className="px-4">
+                                                <div className="fw-bold">{client.nombre}</div>
+                                                {client.empresa && (
+                                                    <div className="text-muted small d-flex align-items-center gap-1">
+                                                        <Building size={12} /> {client.empresa}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            <td className="px-4 small">{client.contacto || '-'}</td>
+                                            <td className="px-4 small">
+                                                {client.email && (
+                                                    <div className="d-flex align-items-center gap-1 text-primary">
+                                                        <Mail size={14} /> {client.email}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            <td className="px-4 small">
+                                                <span className="badge bg-light text-dark border">
+                                                    {client.origen}
+                                                </span>
+                                            </td>
+                                            <td className="px-4">
+                                                <span className={`badge rounded-pill ${client.status === 'active' ? 'bg-success' : 'bg-danger'}`}>
+                                                    {client.status === 'active' ? 'Activo' : 'Inactivo'}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 text-center">
+                                                <div className="btn-group btn-group-sm">
+                                                    <button
+                                                        className="btn btn-outline-info"
+                                                        title="Ver Detalle"
+                                                        onClick={() => navigate(`/clients/view/${client.id}`)}
+                                                    >
+                                                        <Eye size={16} />
+                                                    </button>
+                                                    <button
+                                                        className="btn btn-outline-warning"
+                                                        title="Editar"
+                                                        onClick={() => navigate(`/clients/edit/${client.id}`)}
+                                                    >
+                                                        <Edit size={16} />
+                                                    </button>
+                                                    <button
+                                                        className="btn btn-outline-danger"
+                                                        title="Eliminar"
+                                                        onClick={() => handleDelete(client.id)}
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Pagination */}
+                    {filteredClients.length > 0 && (
+                        <div className="card-footer d-flex justify-content-between align-items-center">
+                            <div className="text-muted small">
+                                Mostrando {indexOfFirstItem + 1} a {Math.min(indexOfLastItem, filteredClients.length)} de {filteredClients.length} resultados
+                            </div>
+                            <ReactPaginate
+                                previousLabel={'← Anterior'}
+                                nextLabel={'Siguiente →'}
+                                pageCount={Math.ceil(filteredClients.length / itemsPerPage)}
+                                onPageChange={({ selected }) => setCurrentPage(selected + 1)}
+                                forcePage={currentPage - 1}
+                                containerClassName={'pagination pagination-sm mb-0'}
+                                pageClassName={'page-item'}
+                                pageLinkClassName={'page-link'}
+                                previousClassName={'page-item'}
+                                previousLinkClassName={'page-link'}
+                                nextClassName={'page-item'}
+                                nextLinkClassName={'page-link'}
+                                activeClassName={'active'}
+                                disabledClassName={'disabled'}
+                                breakLabel={'...'}
+                                breakClassName={'page-item'}
+                                breakLinkClassName={'page-link'}
+                                marginPagesDisplayed={2}
+                                pageRangeDisplayed={3}
+                            />
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default Clients;

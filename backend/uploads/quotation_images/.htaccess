@@ -1,0 +1,18 @@
+# Proteger directorio de imágenes de cotizaciones
+# Solo permitir acceso a archivos de imagen específicos
+
+# Denegar acceso por defecto
+Order Deny,Allow
+Deny from all
+
+# Permitir solo archivos de imagen
+<FilesMatch "\.(jpg|jpeg|png|gif)$">
+    Order Allow,Deny
+    Allow from all
+</FilesMatch>
+
+# Prevenir ejecución de scripts
+<FilesMatch "\.(php|php3|php4|php5|phtml|pl|py|jsp|asp|sh|cgi)$">
+    Order Deny,Allow
+    Deny from all
+</FilesMatch>

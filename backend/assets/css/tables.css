@@ -1,0 +1,630 @@
+/* ========================================
+   TABLE STYLES
+   ======================================== */
+.table {
+    width: 100%;
+    margin-bottom: 1rem;
+    color: var(--primary-dark);
+    background-color: transparent;
+    border-collapse: collapse;
+}
+
+.table th {
+    background: var(--primary-dark);
+    color: var(--primary-white);
+    border: none;
+    font-weight: 600;
+    padding: 1.5rem 1.25rem;
+    text-align: left;
+    vertical-align: middle;
+    position: relative;
+    font-size: 1rem;
+}
+
+.table th:first-child {
+    border-top-left-radius: var(--border-radius-small);
+}
+
+.table th:last-child {
+    border-top-right-radius: var(--border-radius-small);
+}
+
+.table td {
+    padding: 1.5rem 1.25rem;
+    vertical-align: middle;
+    border-top: 1px solid #e9ecef;
+    transition: var(--transition);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.table tbody tr {
+    transition: var(--transition);
+}
+
+.table tbody tr:hover {
+    background-color: rgba(254, 196, 34, 0.05);
+    transform: scale(1.01);
+}
+
+.table-striped tbody tr:nth-of-type(odd) {
+    background-color: rgba(0, 0, 0, 0.02);
+}
+
+.table-hover tbody tr:hover {
+    background-color: rgba(254, 196, 34, 0.1);
+}
+
+.table-responsive {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--border-radius);
+    box-shadow: 0 2px 10px var(--shadow-light);
+}
+
+/* ========================================
+   BADGES
+   ======================================== */
+.badge {
+    display: inline-block;
+    padding: 0.35em 0.65em;
+    font-size: 0.75em;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: 0.375rem;
+    transition: var(--transition);
+}
+
+.badge-role {
+    font-size: 0.8rem;
+    padding: 0.5rem 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.badge-admin {
+    background: #dc3545;
+    color: white;
+}
+
+.badge-supervisor {
+    background: #fd7e14;
+    color: white;
+}
+
+.badge-vendedor {
+    background: #20c997;
+    color: white;
+}
+
+.badge-status {
+    font-size: 0.75rem;
+    padding: 0.4rem 0.6rem;
+    font-weight: 500;
+}
+
+.badge:hover {
+    transform: scale(1.05);
+}
+
+/* ========================================
+   TABLE ACTIONS
+   ======================================== */
+.btn-action {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    margin: 0 0.1rem;
+    border-radius: var(--border-radius-small);
+    transition: var(--transition);
+}
+
+.btn-action:hover {
+    transform: scale(1.1);
+}
+
+.btn-outline-primary {
+    color: #007bff;
+    border-color: #007bff;
+    background: transparent;
+}
+
+.btn-outline-primary:hover {
+    color: var(--primary-white);
+    background-color: #007bff;
+    border-color: #007bff;
+}
+
+.btn-outline-warning {
+    color: #ffc107;
+    border-color: #ffc107;
+    background: transparent;
+}
+
+.btn-outline-warning:hover {
+    color: var(--primary-dark);
+    background-color: #ffc107;
+    border-color: #ffc107;
+}
+
+.btn-outline-success {
+    color: #28a745;
+    border-color: #28a745;
+    background: transparent;
+}
+
+.btn-outline-success:hover {
+    color: var(--primary-white);
+    background-color: #28a745;
+    border-color: #28a745;
+}
+
+.btn-outline-danger {
+    color: #dc3545;
+    border-color: #dc3545;
+    background: transparent;
+}
+
+.btn-outline-danger:hover {
+    color: var(--primary-white);
+    background-color: #dc3545;
+    border-color: #dc3545;
+}
+
+/* ========================================
+   DATA TABLES ENHANCEMENTS
+   ======================================== */
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter {
+    margin-bottom: 1rem;
+}
+
+.dataTables_wrapper .dataTables_length select {
+    border: 1px solid #e9ecef;
+    border-radius: var(--border-radius-small);
+    padding: 0.375rem 0.75rem;
+    margin: 0 0.5rem;
+}
+
+.dataTables_wrapper .dataTables_filter input {
+    border: 1px solid #e9ecef;
+    border-radius: var(--border-radius-small);
+    padding: 0.375rem 0.75rem;
+    margin-left: 0.5rem;
+}
+
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_paginate {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e9ecef;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    padding: 0.375rem 0.75rem;
+    margin: 0 0.125rem;
+    border: 1px solid #e9ecef;
+    border-radius: var(--border-radius-small);
+    background: var(--primary-white);
+    color: var(--primary-dark) !important;
+    text-decoration: none;
+    transition: var(--transition);
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+    background: var(--primary-yellow);
+    border-color: var(--primary-yellow);
+    color: var(--primary-dark) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current {
+    background: var(--primary-yellow);
+    border-color: var(--primary-yellow);
+    color: var(--primary-dark) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled {
+    color: var(--text-muted) !important;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* ========================================
+   WIDE TABLE STYLES
+   ======================================== */
+
+/* Indicador de scroll superior */
+.table-scroll-top {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border: 1px solid #dee2e6;
+    border-radius: var(--border-radius-small) var(--border-radius-small) 0 0;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0;
+    text-align: center;
+    position: relative;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+}
+
+.scroll-indicator {
+    color: var(--primary-dark);
+    font-size: 0.9rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    min-width: 100%;
+    justify-content: center;
+}
+
+.scroll-indicator i {
+    color: var(--primary-yellow);
+    font-size: 1rem;
+}
+
+/* Indicadores de columnas */
+.column-indicators {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem;
+    background: rgba(255, 255, 255, 0.8);
+    border-radius: var(--border-radius-small);
+    overflow-x: auto;
+    white-space: nowrap;
+    min-width: 100%;
+}
+
+.column-indicator {
+    background: var(--primary-yellow);
+    color: var(--primary-dark);
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--border-radius-small);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    flex-shrink: 0;
+    min-width: fit-content;
+    text-align: center;
+    border: 2px solid transparent;
+}
+
+.column-indicator:hover {
+    background: #e6b800;
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.column-indicator.active {
+    background: var(--primary-dark);
+    color: var(--primary-white);
+    border-color: var(--primary-yellow);
+}
+
+/* Contenedor principal de la tabla */
+.table-container {
+    position: relative;
+    border: 1px solid #dee2e6;
+    border-top: none;
+    border-radius: 0 0 var(--border-radius) var(--border-radius);
+    overflow: hidden;
+}
+
+.table-responsive {
+    min-height: 400px;
+    margin: 0;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+/* Contenedor de la tabla para controlar el ancho total */
+.card-body {
+    padding: 1.5rem 1rem;
+}
+
+/* Hacer que la tabla ocupe todo el ancho disponible */
+.table {
+    width: 100%;
+    min-width: 1200px; /* Ancho mínimo para que se vea bien */
+    table-layout: auto; /* Cambiar a auto para mejor distribución */
+}
+
+/* Estilos para el scroll horizontal */
+.table-responsive::-webkit-scrollbar {
+    height: 8px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+    background: var(--primary-yellow);
+    border-radius: 4px;
+    transition: background 0.3s ease;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+    background: #e6b800;
+}
+
+/* Indicador de scroll personalizado */
+.table-scroll-top::-webkit-scrollbar {
+    height: 6px;
+}
+
+.table-scroll-top::-webkit-scrollbar-track {
+    background: #f8f9fa;
+    border-radius: 3px;
+}
+
+.table-scroll-top::-webkit-scrollbar-thumb {
+    background: var(--primary-dark);
+    border-radius: 3px;
+    opacity: 0.7;
+}
+
+.table-scroll-top::-webkit-scrollbar-thumb:hover {
+    opacity: 1;
+}
+
+.table tbody tr {
+    min-height: 90px; /* Aumentar altura mínima */
+}
+
+.table td {
+    white-space: normal; /* Permitir salto de línea */
+    overflow: visible; /* Mostrar todo el contenido */
+    text-overflow: initial;
+    vertical-align: top; /* Alinear al top para mejor visualización */
+    padding: 1rem 0.75rem; /* Aumentar padding */
+}
+
+/* Aplicar anchos más amplios a las columnas */
+.table th:nth-child(1) { width: 15%; } /* Número */
+.table th:nth-child(2) { width: 25%; } /* Cliente */
+.table th:nth-child(3) { width: 20%; } /* Empresa */
+.table th:nth-child(4) { width: 12%; } /* Marca */
+.table th:nth-child(5) { width: 12%; } /* Fecha */
+.table th:nth-child(6) { width: 12%; } /* Total */
+.table th:nth-child(7) { width: 15%; } /* Estado */
+.table th:nth-child(8) { width: 18%; } /* Creado por */
+.table th:nth-child(9) { width: 18%; } /* Acciones */
+
+.table td:nth-child(1) { /* Número de cotización */
+    width: 15%;
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+.table td:nth-child(2) { /* Cliente */
+    width: 25%;
+    white-space: normal;
+    line-height: 1.4;
+}
+
+.table td:nth-child(3) { /* Empresa */
+    width: 20%;
+    white-space: normal;
+}
+
+.table td:nth-child(4) { /* Marca */
+    width: 12%;
+    text-align: center;
+}
+
+.table td:nth-child(5) { /* Fecha */
+    width: 12%;
+    text-align: center;
+    white-space: normal;
+}
+
+.table td:nth-child(6) { /* Total */
+    width: 12%;
+    text-align: right;
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+.table td:nth-child(7) { /* Estado */
+    width: 15%;
+    text-align: center;
+}
+
+.table td:nth-child(8) { /* Creado por */
+    width: 18%;
+    white-space: normal;
+    line-height: 1.4;
+}
+
+.table td:nth-child(9) { /* Acciones */
+    width: 18%;
+    text-align: center;
+}
+
+/* Hacer que el contenido de las celdas se vea mejor */
+.table td strong {
+    font-weight: 600;
+    color: var(--primary-dark);
+    font-size: 1rem;
+}
+
+.table td small {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    display: block;
+    margin-top: 0.5rem;
+    line-height: 1.3;
+}
+
+/* Mejorar la visualización de los botones de acción */
+.btn-group .btn {
+    margin: 0 2px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+}
+
+/* Mejorar el select de estado */
+.status-select {
+    min-width: 140px;
+    font-size: 0.9rem;
+    padding: 0.5rem;
+}
+
+/* Mejorar la visualización de badges */
+.badge {
+    font-size: 0.8rem;
+    padding: 0.5rem 0.75rem;
+    margin: 0.25rem 0;
+    display: inline-block;
+}
+
+/* Espaciado mejorado para las filas */
+.table tbody tr td {
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.table tbody tr:hover td {
+    background-color: rgba(254, 196, 34, 0.05);
+}
+
+/* ========================================
+   RESPONSIVE TABLES
+   ======================================== */
+@media (max-width: 768px) {
+    .table-responsive {
+        margin: 0 0.5rem; /* Reducir margen en tablets */
+        width: calc(100% - 1rem);
+    }
+    
+    .table {
+        min-width: 1000px; /* Reducir ancho mínimo en tablets */
+    }
+    
+    .table th,
+    .table td {
+        padding: 0.75rem 0.5rem;
+        font-size: 0.85rem;
+    }
+    
+    .table tbody tr {
+        min-height: 80px;
+    }
+    
+    .badge-role {
+        font-size: 0.7rem;
+        padding: 0.4rem 0.6rem;
+    }
+    
+    .btn-group .btn {
+        padding: 0.375rem 0.5rem;
+        font-size: 0.8rem;
+        margin: 0 1px;
+    }
+    
+    .status-select {
+        min-width: 120px;
+        font-size: 0.8rem;
+    }
+    
+    /* Ajustes para indicadores de columnas en tablets */
+    .column-indicators {
+        gap: 0.25rem;
+        padding: 0.375rem;
+    }
+    
+    .column-indicator {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.7rem;
+    }
+    
+    .scroll-indicator {
+        font-size: 0.8rem;
+    }
+    
+    .dataTables_wrapper .dataTables_length,
+    .dataTables_wrapper .dataTables_filter {
+        text-align: center;
+        margin-bottom: 0.75rem;
+    }
+    
+    .dataTables_wrapper .dataTables_filter input {
+        width: 100%;
+        margin: 0.5rem 0 0 0;
+    }
+}
+
+@media (max-width: 576px) {
+    .table-responsive {
+        margin: 0 0.25rem; /* Margen mínimo en móviles */
+        width: calc(100% - 0.5rem);
+    }
+    
+    .table {
+        min-width: 800px; /* Ancho mínimo para móviles */
+    }
+    
+    .table th,
+    .table td {
+        padding: 0.5rem 0.25rem;
+        font-size: 0.75rem;
+    }
+    
+    .table tbody tr {
+        min-height: 70px;
+    }
+    
+    .badge-role {
+        font-size: 0.65rem;
+        padding: 0.3rem 0.5rem;
+    }
+    
+    .btn-group .btn {
+        padding: 0.25rem 0.375rem;
+        font-size: 0.7rem;
+        margin: 0 1px;
+    }
+    
+    .status-select {
+        min-width: 100px;
+        font-size: 0.7rem;
+        padding: 0.25rem;
+    }
+    
+    /* Ajustes para indicadores de columnas en móviles */
+    .table-scroll-top {
+        padding: 0.5rem;
+    }
+    
+    .scroll-indicator {
+        font-size: 0.75rem;
+    }
+    
+    .column-indicators {
+        gap: 0.125rem;
+        padding: 0.25rem;
+    }
+    
+    .column-indicator {
+        padding: 0.125rem 0.375rem;
+        font-size: 0.65rem;
+        min-width: auto;
+    }
+    
+    .table-responsive {
+        font-size: 0.8rem;
+    }
+    
+    .table td small {
+        font-size: 0.7rem;
+        margin-top: 0.25rem;
+    }
+}
