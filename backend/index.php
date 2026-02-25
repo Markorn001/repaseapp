@@ -91,6 +91,48 @@ switch (ENVIRONMENT)
 
 /*
  *---------------------------------------------------------------
+ * CORS HEADERS - Handle preflight requests
+ *---------------------------------------------------------------
+ * This must be done BEFORE any output is sent to the browser
+ */
+$origin = isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '';
+$allowed_origins = [
+	'http://localhost:5173', 
+	'http://localhost:3000', 
+	'http://localhost:5174',
+	'https://repase.mx'
+];
+
+// Handle OPTIONS preflight requests
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+	if (in_array($origin, $allowed_origins) || (!empty($origin) && strpos($origin, 'repase.mx') !== false)) {
+		header('Access-Control-Allow-Origin: ' . $origin);
+	} else if (!empty($origin) && (strpos($origin, 'localhost') !== false || strpos($origin, '127.0.0.1') !== false)) {
+		header('Access-Control-Allow-Origin: ' . $origin);
+	}
+	header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+	header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+	header('Access-Control-Allow-Credentials: true');
+	header('Access-Control-Max-Age: 86400');
+	http_response_code(200);
+	exit(0);
+}
+
+// Set CORS headers for all API requests
+$request_uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+if (strpos($request_uri, '/api/') !== false || strpos($request_uri, 'index.php/api/') !== false) {
+	if (in_array($origin, $allowed_origins) || (!empty($origin) && strpos($origin, 'repase.mx') !== false)) {
+		header('Access-Control-Allow-Origin: ' . $origin);
+	} else if (!empty($origin) && (strpos($origin, 'localhost') !== false || strpos($origin, '127.0.0.1') !== false)) {
+		header('Access-Control-Allow-Origin: ' . $origin);
+	}
+	header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+	header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+	header('Access-Control-Allow-Credentials: true');
+}
+
+/*
+ *---------------------------------------------------------------
  * SYSTEM DIRECTORY NAME
  *---------------------------------------------------------------
  *

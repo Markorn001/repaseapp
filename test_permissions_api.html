@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test API Permisos</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        button.success {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .result {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 15px;
+            margin-top: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .result pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .success-msg {
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .error-msg {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        .info {
+            background: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+
+        .warning {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Test API de Permisos</h1>
+
+        <div class="info">
+            <strong>ℹ️ Instrucciones:</strong><br>
+            1. Primero ejecuta el script SQL: <code>backend/database/create_permissions_table.sql</code><br>
+            2. Asegúrate de tener un token JWT válido (inicia sesión en la aplicación)<br>
+            3. Usa los botones para probar cada endpoint
+        </div>
+
+        <div class="card">
+            <h2>🔑 Configuración</h2>
+            <label for="token">Token JWT:</label>
+            <input type="text" id="token" placeholder="Pega tu token aquí (lo puedes obtener de localStorage)">
+            <button onclick="getTokenFromStorage()" class="success">Obtener Token de localStorage</button>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h2>📖 Lectura de Permisos</h2>
+                <button onclick="testGetAllPermissions()">GET Todos los Permisos</button>
+                <button onclick="testGetMyPermissions()">GET Mis Permisos</button>
+                <button onclick="testGetRolePermissions('admin')">GET Permisos Admin</button>
+                <button onclick="testGetRolePermissions('vendedor')">GET Permisos Vendedor</button>
+                <div id="readResult" class="result" style="display:none;"></div>
+            </div>
+
+            <div class="card">
+                <h2>✏️ Escritura de Permisos</h2>
+                <button onclick="testUpdatePermissions()" class="secondary">PUT Actualizar Permisos</button>
+                <button onclick="testResetPermissions()" class="secondary">POST Reset Permisos</button>
+                <div id="writeResult" class="result" style="display:none;"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🔍 Verificación</h2>
+            <button onclick="testCheckPermission('clients')" class="success">Check Permiso: clients</button>
+            <button onclick="testCheckPermission('settings')" class="success">Check Permiso: settings</button>
+            <button onclick="testGetStats()" class="success">GET Estadísticas</button>
+            <button onclick="testAvailablePermissions()" class="success">GET Permisos Disponibles</button>
+            <div id="checkResult" class="result" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost/cotizador-react/backend';
+
+        function getToken() {
+            return document.getElementById('token').value || localStorage.getItem('token');
+        }
+
+        function getTokenFromStorage() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                document.getElementById('token').value = token;
+                showResult('readResult', `✅ Token obtenido: ${token.substring(0, 50)}...`, 'success');
+            } else {
+                showResult('readResult', '❌ No hay token en localStorage. Inicia sesión primero.', 'error');
+            }
+        }
+
+        function showResult(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.style.display = 'block';
+            element.innerHTML = `<pre class="${type}-msg">${message}</pre>`;
+        }
+
+        async function makeRequest(endpoint, options = {}) {
+            const token = getToken();
+            if (!token) {
+                return { error: 'No hay token configurado' };
+            }
+
+            try {
+                const response = await fetch(`${API_URL}${endpoint}`, {
+                    ...options,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`,
+                        ...options.headers
+                    }
+                });
+
+                const data = await response.json();
+                return { status: response.status, data };
+            } catch (error) {
+                return { error: error.message };
+            }
+        }
+
+        // ===== TESTS DE LECTURA =====
+
+        async function testGetAllPermissions() {
+            showResult('readResult', 'Cargando...', 'info');
+            const result = await makeRequest('/api/permissions');
+            
+            if (result.error) {
+                showResult('readResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('readResult', `✅ Todos los Permisos:\n${formatted}`, 'success');
+            }
+        }
+
+        async function testGetMyPermissions() {
+            showResult('readResult', 'Cargando...', 'info');
+            const result = await makeRequest('/api/permissions/my');
+            
+            if (result.error) {
+                showResult('readResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('readResult', `✅ Mis Permisos:\n${formatted}`, 'success');
+            }
+        }
+
+        async function testGetRolePermissions(role) {
+            showResult('readResult', 'Cargando...', 'info');
+            const result = await makeRequest(`/api/permissions/role/${role}`);
+            
+            if (result.error) {
+                showResult('readResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('readResult', `✅ Permisos de ${role}:\n${formatted}`, 'success');
+            }
+        }
+
+        // ===== TESTS DE ESCRITURA =====
+
+        async function testUpdatePermissions() {
+            showResult('writeResult', 'Actualizando...', 'info');
+            
+            const permissions = {
+                admin: {
+                    dashboard: true,
+                    quotations: true,
+                    orders: true,
+                    inventory: true,
+                    exit_passes: true,
+                    brands: true,
+                    clients: true,
+                    suppliers: true,
+                    settings: true
+                },
+                supervisor: {
+                    dashboard: true,
+                    quotations: true,
+                    orders: true,
+                    inventory: true,
+                    exit_passes: true,
+                    brands: true,
+                    clients: true,
+                    suppliers: true,
+                    settings: false
+                },
+                vendedor: {
+                    dashboard: true,
+                    quotations: true,
+                    orders: true,
+                    inventory: true,
+                    exit_passes: true,
+                    brands: false,
+                    clients: true,
+                    suppliers: false,
+                    settings: false
+                }
+            };
+
+            const result = await makeRequest('/api/permissions', {
+                method: 'PUT',
+                body: JSON.stringify(permissions)
+            });
+            
+            if (result.error) {
+                showResult('writeResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('writeResult', `✅ Permisos Actualizados:\n${formatted}`, 'success');
+            }
+        }
+
+        async function testResetPermissions() {
+            if (!confirm('¿Estás seguro de resetear los permisos a valores por defecto?')) {
+                return;
+            }
+
+            showResult('writeResult', 'Reseteando...', 'info');
+            const result = await makeRequest('/api/permissions/reset', {
+                method: 'POST'
+            });
+            
+            if (result.error) {
+                showResult('writeResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('writeResult', `✅ Permisos Reseteados:\n${formatted}`, 'success');
+            }
+        }
+
+        // ===== TESTS DE VERIFICACIÓN =====
+
+        async function testCheckPermission(permission) {
+            showResult('checkResult', 'Verificando...', 'info');
+            const result = await makeRequest('/api/permissions/check', {
+                method: 'POST',
+                body: JSON.stringify({ permission })
+            });
+            
+            if (result.error) {
+                showResult('checkResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('checkResult', `✅ Verificación de '${permission}':\n${formatted}`, 'success');
+            }
+        }
+
+        async function testGetStats() {
+            showResult('checkResult', 'Cargando estadísticas...', 'info');
+            const result = await makeRequest('/api/permissions/stats');
+            
+            if (result.error) {
+                showResult('checkResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('checkResult', `✅ Estadísticas:\n${formatted}`, 'success');
+            }
+        }
+
+        async function testAvailablePermissions() {
+            showResult('checkResult', 'Cargando permisos disponibles...', 'info');
+            const result = await makeRequest('/api/permissions/available');
+            
+            if (result.error) {
+                showResult('checkResult', `❌ Error: ${result.error}`, 'error');
+            } else {
+                const formatted = JSON.stringify(result.data, null, 2);
+                showResult('checkResult', `✅ Permisos Disponibles:\n${formatted}`, 'success');
+            }
+        }
+
+        // Auto-cargar token al iniciar
+        window.addEventListener('load', () => {
+            const token = localStorage.getItem('token');
+            if (token) {
+                document.getElementById('token').value = token;
+            }
+        });
+    </script>
+</body>
+</html>

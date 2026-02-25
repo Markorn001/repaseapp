@@ -7,7 +7,8 @@ export const generateProfessionalOrderExcel = async (order) => {
     // Calcular totales
     const subtotal = order.items.reduce((sum, item) => {
         const cost = parseFloat(item.supplier_cost) || 0;
-        return sum + cost;
+        const quantity = parseFloat(item.quantity) || 1;
+        return sum + (cost * quantity);
     }, 0);
 
     let iva = 0;
@@ -22,11 +23,11 @@ export const generateProfessionalOrderExcel = async (order) => {
 
     // Configurar anchos de columna
     worksheet.columns = [
-        { width: 8 },   // A - Item
+        { width: 18 },   // A - Item
         { width: 45 },  // B - Descripción
         { width: 18 },  // C - No. Parte
         { width: 12 },  // D - T.E.
-        { width: 8 },   // E - Qty
+        { width: 15 },   // E - Qty
         { width: 22 },  // F - Precio unitario
         { width: 18 }   // G - Precio total
     ];
@@ -84,6 +85,17 @@ export const generateProfessionalOrderExcel = async (order) => {
     setValueCell(worksheet.getCell(`B${currentRow}`), order.order_type === 'international' ? 'Internacional' : 'Nacional');
     setLabelCell(worksheet.getCell(`E${currentRow}`), 'País de Compra:');
     setValueCell(worksheet.getCell(`F${currentRow}`), order.supplier_country || 'N/A');
+    currentRow++;
+
+    if (order.sold_to_company) {
+        setLabelCell(worksheet.getCell(`A${currentRow}`), 'El cliente compró a:');
+        worksheet.mergeCells(`B${currentRow}:D${currentRow}`);
+        setValueCell(worksheet.getCell(`B${currentRow}`), order.sold_to_company);
+    }
+
+    setLabelCell(worksheet.getCell(`E${currentRow}`), 'Asesor:');
+    setValueCell(worksheet.getCell(`F${currentRow}`), order.created_by_name || 'N/A');
+
     currentRow += 2;
 
     // Sección Cliente
@@ -130,6 +142,14 @@ export const generateProfessionalOrderExcel = async (order) => {
     setLabelCell(worksheet.getCell(`A${currentRow}`), 'Marca/Modelo:');
     worksheet.mergeCells(`B${currentRow}:G${currentRow}`);
     setValueCell(worksheet.getCell(`B${currentRow}`), order.brand || 'N/A');
+    currentRow++;
+
+    if (order.order_delivery_date) {
+        setLabelCell(worksheet.getCell(`A${currentRow}`), 'Fecha Entrega:');
+        worksheet.mergeCells(`B${currentRow}:C${currentRow}`);
+        setValueCell(worksheet.getCell(`B${currentRow}`), new Date(order.order_delivery_date).toLocaleDateString());
+    }
+
     currentRow += 2;
 
     // Sección Proveedor
@@ -167,9 +187,7 @@ export const generateProfessionalOrderExcel = async (order) => {
         setLabelCell(worksheet.getCell(`A${currentRow}`), 'Moneda:');
         setValueCell(worksheet.getCell(`B${currentRow}`), order.order_currency || 'MXN');
         if (order.order_delivery_date) {
-            setLabelCell(worksheet.getCell(`E${currentRow}`), 'Fecha Entrega:');
-            worksheet.mergeCells(`F${currentRow}:G${currentRow}`);
-            setValueCell(worksheet.getCell(`F${currentRow}`), new Date(order.order_delivery_date).toLocaleDateString());
+            // Fecha de entrega movida a sección cliente
         }
         currentRow++;
     } else {
@@ -198,19 +216,20 @@ export const generateProfessionalOrderExcel = async (order) => {
 
     // Items
     order.items.forEach((item, index) => {
-        const supplierCost = parseFloat(item.supplier_cost) || 0;
-        const unitPrice = supplierCost > 0 && item.quantity > 0 ? supplierCost / item.quantity : 0;
+        const unitCost = parseFloat(item.supplier_cost) || 0;
+        const quantity = parseFloat(item.quantity) || 1;
+        const totalLineCost = unitCost * quantity;
         const isAlt = index % 2 === 1;
 
         const row = worksheet.getRow(currentRow);
         row.getCell(1).value = index + 1;
         row.getCell(2).value = item.description;
         row.getCell(3).value = item.part_number || '';
-        row.getCell(4).value = item.delivery_time || 'STOCK';
-        row.getCell(5).value = item.quantity;
-        row.getCell(6).value = unitPrice;
+        row.getCell(4).value = item.supplier_delivery_time || item.delivery_time || 'ENTREGA INMEDIATA';
+        row.getCell(5).value = quantity;
+        row.getCell(6).value = unitCost;
         row.getCell(6).numFmt = '$#,##0.00';
-        row.getCell(7).value = supplierCost;
+        row.getCell(7).value = totalLineCost;
         row.getCell(7).numFmt = '$#,##0.00';
 
         row.eachCell((cell, colNumber) => {

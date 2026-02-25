@@ -130,92 +130,107 @@ ob_start();
             </div>
             <div class="card-body">
                 <div class="table-responsive">
-                    <table class="table table-bordered">
-                        <thead class="table-primary">
-                            <tr>
-                                <th width="5%">#</th>
-                                <th width="30%">Descripción</th>
-                                <th width="12%">Número de Parte</th>
-                                <th width="8%" class="text-center">Cantidad</th>
-                                <th width="12%" class="text-end">Precio Unitario</th>
-                                <th width="12%" class="text-end">Subtotal</th>
-                                <th width="16%" class="text-end">Costo Proveedor</th>
+                    <table class="table table-bordered table-hover">
+                        <thead>
+                            <tr class="table-dark">
+                                <th colspan="4" class="text-center border-end">Información General</th>
+                                <th colspan="2" class="text-center border-end bg-dark">Precios Cliente (<?php echo $order->currency; ?>)</th>
+                                <th colspan="2" class="text-center bg-primary">Costos Proveedor (<?php echo isset($order->order_currency) ? $order->order_currency : 'MXN'; ?>)</th>
+                            </tr>
+                            <tr class="table-secondary">
+                                <th width="5%" class="text-center">#</th>
+                                <th width="25%">Descripción</th>
+                                <th width="12%">Núm. Parte</th>
+                                <th width="8%" class="text-center border-end">Cant.</th>
+                                <th width="12%" class="text-end">Unitario</th>
+                                <th width="13%" class="text-end border-end">Subtotal</th>
+                                <th width="12%" class="text-end">Unitario</th>
+                                <th width="13%" class="text-end">Total</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php 
+                            <?php
                             $subtotal_supplier = 0;
                             foreach($items as $item): 
-                                if(isset($item->supplier_cost) && $item->supplier_cost) {
-                                    $subtotal_supplier += $item->supplier_cost;
-                                }
+                                $unit_cost_supplier = isset($item->supplier_cost) ? floatval($item->supplier_cost) : 0;
+                                $line_total_supplier = $unit_cost_supplier * $item->quantity;
+                                $subtotal_supplier += $line_total_supplier;
                             ?>
                                 <tr>
-                                    <td class="text-center">
-                                        <strong><?php echo $item->item_number; ?></strong>
-                                    </td>
-                                    <td>
-                                        <?php echo htmlspecialchars($item->description); ?>
-                                    </td>
-                                    <td>
-                                        <small class="text-muted"><?php echo htmlspecialchars($item->part_number ?: '-'); ?></small>
-                                    </td>
-                                    <td class="text-center">
-                                        <?php echo $item->quantity; ?>
-                                    </td>
-                                    <td class="text-end">
-                                        $<?php echo number_format($item->unit_price, 2); ?>
-                                    </td>
-                                    <td class="text-end">
-                                        <strong>$<?php echo number_format($item->subtotal, 2); ?></strong>
-                                    </td>
-                                    <td class="text-end">
-                                        <?php if(isset($item->supplier_cost) && $item->supplier_cost): ?>
-                                            <strong>$<?php echo number_format($item->supplier_cost, 2); ?></strong>
-                                        <?php else: ?>
-                                            <span class="text-muted">-</span>
-                                        <?php endif; ?>
-                                    </td>
+                                    <td class="text-center"><?php echo $item->item_number; ?></td>
+                                    <td><?php echo htmlspecialchars($item->description); ?></td>
+                                    <td><small class="text-muted"><?php echo htmlspecialchars($item->part_number ?: '-'); ?></small></td>
+                                    <td class="text-center border-end"><?php echo $item->quantity; ?></td>
+                                    <td class="text-end">$<?php echo number_format($item->unit_price, 2); ?></td>
+                                    <td class="text-end border-end"><strong>$<?php echo number_format($item->subtotal, 2); ?></strong></td>
+                                    <td class="text-end text-primary">$<?php echo number_format($unit_cost_supplier, 2); ?></td>
+                                    <td class="text-end text-primary"><strong>$<?php echo number_format($line_total_supplier, 2); ?></strong></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
-                        <tfoot class="table-secondary">
+                        <tfoot class="table-light">
+                            <!-- Subtotales -->
                             <tr>
-                                <td colspan="6" class="text-end">
-                                    <strong>Subtotal:</strong>
-                                </td>
-                                <td class="text-end">
-                                    <strong>$<?php echo number_format($subtotal_supplier, 2); ?></strong>
-                                </td>
+                                <th colspan="4" class="text-end border-end">Subtotales:</th>
+                                <td class="text-end"></td>
+                                <th class="text-end border-end">$<?php echo number_format($order->subtotal, 2); ?></th>
+                                <td class="text-end"></td>
+                                <th class="text-end text-primary">$<?php echo number_format($subtotal_supplier, 2); ?></th>
                             </tr>
-                            <?php if(isset($order->order_apply_iva) && $order->order_apply_iva == 1): 
-                                $iva_rate = 16; // Tasa de IVA por defecto (puedes ajustarla según tu necesidad)
-                                $iva_amount = ($subtotal_supplier * $iva_rate) / 100;
-                                $total_supplier = $subtotal_supplier + $iva_amount;
-                            ?>
+
+                            <!-- Descuento -->
+                            <?php if(isset($order->discount_amount) && $order->discount_amount > 0): ?>
                             <tr>
-                                <td colspan="6" class="text-end">
-                                    <strong>IVA (<?php echo $iva_rate; ?>%):</strong>
-                                </td>
-                                <td class="text-end">
-                                    <strong class="text-success">$<?php echo number_format($iva_amount, 2); ?></strong>
-                                </td>
+                                <th colspan="4" class="text-end border-end text-danger">Descuento (<?php echo $order->discount_rate; ?>%):</th>
+                                <td class="text-end"></td>
+                                <th class="text-end border-end text-danger">-$<?php echo number_format($order->discount_amount, 2); ?></th>
+                                <td colspan="2"></td>
                             </tr>
-                            <?php else: 
-                                $total_supplier = $subtotal_supplier;
-                                $iva_amount = 0;
-                            ?>
                             <?php endif; ?>
-                            <tr class="table-primary">
-                                <td colspan="6" class="text-end">
-                                    <strong class="h5">Total:</strong>
-                                </td>
-                                <td class="text-end">
-                                    <strong class="h5 text-primary">$<?php echo number_format($total_supplier, 2); ?></strong>
-                                    <?php if(isset($order->order_currency) && $order->order_currency): ?>
-                                        <br><small class="text-muted"><?php echo $order->order_currency; ?></small>
-                                    <?php endif; ?>
-                                </td>
+
+                            <!-- IVA -->
+                            <?php 
+                                $iva_rate = isset($order->tax_rate) ? $order->tax_rate : 16;
+                                $iva_supplier = 0;
+                                if(isset($order->order_apply_iva) && $order->order_apply_iva == 1) {
+                                    $iva_supplier = ($subtotal_supplier * $iva_rate) / 100;
+                                }
+                                $total_supplier = $subtotal_supplier + $iva_supplier;
+                            ?>
+                            <?php if((isset($order->order_apply_iva) && $order->order_apply_iva == 1) || (isset($order->tax_amount) && $order->tax_amount > 0)): ?>
+                            <tr>
+                                <th colspan="4" class="text-end border-end">IVA (<?php echo $iva_rate; ?>%):</th>
+                                <td class="text-end"></td>
+                                <th class="text-end border-end">$<?php echo number_format($order->tax_amount, 2); ?></th>
+                                <td class="text-end"></td>
+                                <th class="text-end text-primary">$<?php echo number_format($iva_supplier, 2); ?></th>
+                            </tr>
+                            <?php endif; ?>
+
+                            <!-- Totales -->
+                            <tr class="table-secondary">
+                                <th colspan="4" class="text-end border-end h5">TOTAL:</th>
+                                <td class="text-end"></td>
+                                <th class="text-end border-end h5">$<?php echo number_format($order->total, 2); ?></th>
+                                <td class="text-end"></td>
+                                <th class="text-end h5 text-primary">$<?php echo number_format($total_supplier, 2); ?></th>
+                            </tr>
+
+                            <!-- Utilidad -->
+                            <tr class="table-success">
+                                <th colspan="4" class="text-end border-end">Utilidad Estimada:</th>
+                                <th colspan="2" class="text-center border-end">
+                                    <?php 
+                                        $profit = $order->total - $total_supplier;
+                                        echo "$ " . number_format($profit, 2);
+                                    ?>
+                                </th>
+                                <th colspan="2" class="text-center">
+                                    <?php 
+                                        $margin = $order->total > 0 ? ($profit / $order->total) * 100 : 0;
+                                        echo number_format($margin, 2) . "% Margen";
+                                    ?>
+                                </th>
                             </tr>
                         </tfoot>
                     </table>

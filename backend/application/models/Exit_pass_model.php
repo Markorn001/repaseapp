@@ -49,7 +49,10 @@ class Exit_pass_model extends CI_Model {
                 'client_name' => $data['client_name'],
                 'client_company' => isset($data['client_company']) ? $data['client_company'] : null,
                 'delivery_address' => isset($data['delivery_address']) ? $data['delivery_address'] : null,
+                'shipping_method' => isset($data['shipping_method']) ? $data['shipping_method'] : null,
+                'shipping_type' => isset($data['shipping_type']) ? $data['shipping_type'] : null,
                 'notes' => isset($data['notes']) ? $data['notes'] : null,
+                'internal_reference' => isset($data['internal_reference']) ? $data['internal_reference'] : null,
                 'status' => 'pending',
                 'total_items' => count($data['items']),
                 'created_by' => isset($data['created_by']) ? $data['created_by'] : null,
@@ -60,57 +63,26 @@ class Exit_pass_model extends CI_Model {
             $this->db->insert('exit_passes', $pass_data);
             $exit_pass_id = $this->db->insert_id();
             
-            // Insertar items y actualizar inventario
+            // Insertar items del pase de salida
             foreach ($data['items'] as $item) {
-                // Obtener el item de inventario actual para verificar la cantidad
+                // Verificar que el item de inventario existe
                 $this->db->where('id', $item['inventory_id']);
                 $inv_item = $this->db->get('inventory')->row();
                 
-                if (!$inv_item) continue;
-
-                $final_inventory_id = $item['inventory_id'];
-                $qty_sent = intval($item['quantity_sent']);
-                $total_qty = intval($inv_item->quantity);
-
-                if ($qty_sent < $total_qty) {
-                    // SALIDA PARCIAL: Dividir el registro de inventario
-                    
-                    // 1. Restar la cantidad del registro original
-                    $new_total_qty = $total_qty - $qty_sent;
-                    $this->db->where('id', $inv_item->id);
-                    $this->db->update('inventory', [
-                        'quantity' => $new_total_qty,
-                        'total_price' => $new_total_qty * $inv_item->unit_price,
-                        'updated_at' => date('Y-m-d H:i:s')
-                    ]);
-
-                    // 2. Crear un nuevo registro para la parte vendida (sold)
-                    $sold_item_data = (array)$inv_item;
-                    unset($sold_item_data['id']); // Eliminar ID para que se genere uno nuevo
-                    $sold_item_data['quantity'] = $qty_sent;
-                    $sold_item_data['total_price'] = $qty_sent * $inv_item->unit_price;
-                    $sold_item_data['status'] = 'sold';
-                    $sold_item_data['created_at'] = date('Y-m-d H:i:s');
-                    $sold_item_data['updated_at'] = date('Y-m-d H:i:s');
-                    
-                    $this->db->insert('inventory', $sold_item_data);
-                    $final_inventory_id = $this->db->insert_id();
-                } else {
-                    // SALIDA TOTAL: Marcar el registro completo como vendido
-                    $this->db->where('id', $item['inventory_id']);
-                    $this->db->update('inventory', [
-                        'status' => 'sold',
-                        'updated_at' => date('Y-m-d H:i:s')
-                    ]);
+                if (!$inv_item) {
+                    log_message('error', 'Inventory item not found: ' . $item['inventory_id']);
+                    continue;
                 }
 
+                // Crear el registro en exit_pass_items vinculando al inventario original
+                // NO creamos duplicados en inventario, solo registramos la salida
                 $item_data = [
                     'exit_pass_id' => $exit_pass_id,
-                    'inventory_id' => $final_inventory_id,
+                    'inventory_id' => $item['inventory_id'], // Siempre usamos el ID original
                     'item_description' => $item['item_description'],
                     'part_number' => isset($item['part_number']) ? $item['part_number'] : null,
                     'brand' => isset($item['brand']) ? $item['brand'] : null,
-                    'quantity_sent' => $qty_sent,
+                    'quantity_sent' => intval($item['quantity_sent']),
                     'order_number' => isset($item['order_number']) ? $item['order_number'] : null,
                     'notes' => isset($item['notes']) ? $item['notes'] : null,
                     'created_at' => date('Y-m-d H:i:s')
@@ -140,6 +112,7 @@ class Exit_pass_model extends CI_Model {
                            (SELECT SUM(quantity_sent) FROM exit_pass_items WHERE exit_pass_id = ep.id) as total_pieces');
         $this->db->from('exit_passes ep');
         $this->db->join('users u', 'u.id = ep.created_by', 'left');
+        $this->db->order_by("CASE WHEN ep.status = 'pending' THEN 0 ELSE 1 END", "ASC", false);
         $this->db->order_by('ep.created_at', 'DESC');
         $query = $this->db->get();
         return $query->result();
@@ -165,14 +138,28 @@ class Exit_pass_model extends CI_Model {
     }
 
     // Actualizar estado del pase
-    public function update_status($id, $status) {
+    public function update_status($id, $status, $reason = null) {
         $this->db->trans_start();
 
         try {
+            // Verificar estado actual
+            $this->db->select('status');
+            $this->db->where('id', $id);
+            $current_pass = $this->db->get('exit_passes')->row();
+
+            if ($current_pass && $current_pass->status === 'returned') {
+                throw new Exception('No se puede cambiar el estatus de un pase de salida que ya ha sido devuelto.');
+            }
+
             $update_data = [
                 'status' => $status,
                 'updated_at' => date('Y-m-d H:i:s')
             ];
+
+            if ($status === 'returned' && $reason) {
+                $update_data['return_reason'] = $reason;
+            }
+
             
             if ($status === 'delivered') {
                 $update_data['delivered_at'] = date('Y-m-d H:i:s');

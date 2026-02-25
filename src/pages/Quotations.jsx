@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Eye, Edit, Trash2, FileText, Calendar, User } from 'lucide-react';
+import { Plus, Eye, Edit, Trash2, FileText, Calendar, User, StickyNote } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
 import ReactPaginate from 'react-paginate';
 
@@ -23,7 +23,11 @@ const Quotations = () => {
 
     // Modal state for success message
     const [showSuccessModal, setShowSuccessModal] = useState(false);
-    const [successData, setSuccessData] = useState({ orderNumber: '', inventoryCount: 0 });
+    const [successData, setSuccessData] = useState({ orderNumber: '', inventoryCount: 0, items: [] });
+
+    // Modal state for internal notes
+    const [showNoteModal, setShowNoteModal] = useState(false);
+    const [noteData, setNoteData] = useState({ id: null, content: '', quotationNumber: '' });
 
     useEffect(() => {
         fetchQuotations();
@@ -38,6 +42,20 @@ const Quotations = () => {
             console.error('Error fetching quotations:', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchQuotationItems = async (quotationId) => {
+        try {
+            const response = await fetch(`${API_URL}/get_quotation/${quotationId}`);
+            const data = await response.json();
+            if (data && data.items) {
+                return data.items;
+            }
+            return [];
+        } catch (error) {
+            console.error('Error fetching quotation items:', error);
+            return [];
         }
     };
 
@@ -72,6 +90,9 @@ const Quotations = () => {
         if (!pendingApproval) return;
 
         try {
+            // Cargar items antes de aprobar para mostrarlos después
+            const items = await fetchQuotationItems(pendingApproval);
+
             const response = await fetch(`${API_URL}/update_status/${pendingApproval}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -90,7 +111,8 @@ const Quotations = () => {
                 // Mostrar modal de éxito con información
                 setSuccessData({
                     orderNumber: data.order_number || '',
-                    inventoryCount: data.inventory_created || 0
+                    inventoryCount: data.inventory_created || 0,
+                    items: items
                 });
                 setShowSuccessModal(true);
             } else {
@@ -100,6 +122,14 @@ const Quotations = () => {
             console.error('Error approving quotation:', error);
             alert('Error de conexión al aprobar la cotización');
         }
+    };
+
+    // Calcular total de piezas que se pasarán a pedidos
+    const calculateTotalPieces = (items) => {
+        if (!items || items.length === 0) return 0;
+        return items.reduce((total, item) => {
+            return total + (parseInt(item.quantity) || 0);
+        }, 0);
     };
 
     const handleDelete = async (id) => {
@@ -137,6 +167,39 @@ const Quotations = () => {
 
         return matchNumber && matchClient && matchDate && matchTotal && matchAgent && matchStatus;
     });
+
+    const openNoteModal = (quotation) => {
+        setNoteData({
+            id: quotation.id,
+            content: quotation.internal_notes || '',
+            quotationNumber: quotation.quotation_number
+        });
+        setShowNoteModal(true);
+    };
+
+    const handleSaveInternalNote = async () => {
+        if (!noteData.id) return;
+
+        try {
+            const response = await fetch(`${API_URL}/update_internal_note/${noteData.id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ internal_notes: noteData.content })
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                // Update local state without reload
+                setQuotations(prev => prev.map(q => q.id === noteData.id ? { ...q, internal_notes: noteData.content } : q));
+                setShowNoteModal(false);
+            } else {
+                alert('Error al guardar nota: ' + data.message);
+            }
+        } catch (error) {
+            console.error('Error saving note:', error);
+            alert('Error de conexión');
+        }
+    };
 
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1);
@@ -211,29 +274,7 @@ const Quotations = () => {
 
                 {/* Status Summary Cards */}
                 <div className="row mb-4">
-                    <div className="col-xl-2 col-md-4 col-sm-6 mb-3">
-                        <div className="card border-left-primary shadow h-100 py-2">
-                            <div className="card-body">
-                                <div className="row no-gutters align-items-center">
-                                    <div className="col mr-2">
-                                        <div className="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                            Total
-                                        </div>
-                                        <div className="h5 mb-0 font-weight-bold text-gray-800">{statusCounts.total}</div>
-                                        <div className="text-xs text-muted mt-1">
-                                            <div>MXN: ${totals.all.mxn.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                                            <div>USD: ${totals.all.usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                                        </div>
-                                    </div>
-                                    <div className="col-auto">
-                                        <FileText size={24} className="text-gray-300" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="col-xl-2 col-md-4 col-sm-6 mb-3">
+                    <div className="col-xl-3 col-md-6 col-sm-6 mb-3">
                         <div className="card border-left-secondary shadow h-100 py-2">
                             <div className="card-body">
                                 <div className="row no-gutters align-items-center">
@@ -255,7 +296,7 @@ const Quotations = () => {
                         </div>
                     </div>
 
-                    <div className="col-xl-2 col-md-4 col-sm-6 mb-3">
+                    <div className="col-xl-3 col-md-6 col-sm-6 mb-3">
                         <div className="card border-left-info shadow h-100 py-2">
                             <div className="card-body">
                                 <div className="row no-gutters align-items-center">
@@ -277,7 +318,7 @@ const Quotations = () => {
                         </div>
                     </div>
 
-                    <div className="col-xl-2 col-md-4 col-sm-6 mb-3">
+                    <div className="col-xl-3 col-md-6 col-sm-6 mb-3">
                         <div className="card border-left-warning shadow h-100 py-2">
                             <div className="card-body">
                                 <div className="row no-gutters align-items-center">
@@ -299,7 +340,7 @@ const Quotations = () => {
                         </div>
                     </div>
 
-                    <div className="col-xl-2 col-md-4 col-sm-6 mb-3">
+                    <div className="col-xl-3 col-md-6 col-sm-6 mb-3">
                         <div className="card border-left-success shadow h-100 py-2">
                             <div className="card-body">
                                 <div className="row no-gutters align-items-center">
@@ -315,28 +356,6 @@ const Quotations = () => {
                                     </div>
                                     <div className="col-auto">
                                         <FileText size={24} className="text-gray-300" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="col-xl-2 col-md-4 col-sm-6 mb-3">
-                        <div className="card border-left-danger shadow h-100 py-2">
-                            <div className="card-body">
-                                <div className="row no-gutters align-items-center">
-                                    <div className="col mr-2">
-                                        <div className="text-xs font-weight-bold text-danger text-uppercase mb-1">
-                                            Rechazada
-                                        </div>
-                                        <div className="h5 mb-0 font-weight-bold text-gray-800">{statusCounts.rejected}</div>
-                                        <div className="text-xs text-muted mt-1">
-                                            <div>MXN: ${totals.rejected.mxn.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                                            <div>USD: ${totals.rejected.usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                                        </div>
-                                    </div>
-                                    <div className="col-auto">
-                                        <Trash2 size={24} className="text-gray-300" />
                                     </div>
                                 </div>
                             </div>
@@ -511,6 +530,13 @@ const Quotations = () => {
                                                             <Eye size={16} />
                                                         </button>
                                                         <button
+                                                            className={`btn ${quotation.internal_notes ? 'btn-warning' : 'btn-outline-secondary'}`}
+                                                            title={quotation.internal_notes ? "Ver/Editar Nota Interna" : "Agregar Nota Interna"}
+                                                            onClick={() => openNoteModal(quotation)}
+                                                        >
+                                                            <StickyNote size={16} />
+                                                        </button>
+                                                        <button
                                                             className="btn btn-outline-danger"
                                                             title="Ver PDF"
                                                             onClick={() => window.open(`${BASE_URL}/index.php/Pdf_generator/quotation/${quotation.id}`, '_blank')}
@@ -610,6 +636,7 @@ const Quotations = () => {
                                     </div>
                                 </div>
 
+
                                 <div className="row g-3">
                                     <div className="col-md-6">
                                         <div
@@ -677,12 +704,11 @@ const Quotations = () => {
                                     onClick={() => setShowSuccessModal(false)}
                                 ></button>
                             </div>
-                            <div className="modal-body text-center py-5">
-                                <div className="mb-4">
+                            <div className="modal-body">
+                                <div className="text-center py-3 mb-4">
                                     <i className="fas fa-check-circle text-success" style={{ fontSize: '80px' }}></i>
+                                    <h4 className="mt-3 mb-0">Orden Generada Correctamente</h4>
                                 </div>
-
-                                <h4 className="mb-4">Orden Generada Correctamente</h4>
 
                                 <div className="alert alert-info mb-4">
                                     <div className="d-flex align-items-center justify-content-center mb-2">
@@ -695,19 +721,76 @@ const Quotations = () => {
                                 </div>
 
                                 {successData.inventoryCount > 0 && (
-                                    <div className="alert alert-success">
+                                    <div className="alert alert-success mb-4">
                                         <div className="d-flex align-items-center justify-content-center">
                                             <i className="fas fa-boxes fa-2x me-3"></i>
                                             <div className="text-start">
-                                                <small className="text-muted d-block">Items Enviados a Inventario</small>
-                                                <h4 className="mb-0">{successData.inventoryCount} piezas</h4>
+                                                <small className="text-muted d-block">Items Enviados a Pedidos</small>
+                                                <h4 className="mb-0">{calculateTotalPieces(successData.items)} piezas</h4>
                                             </div>
                                         </div>
                                     </div>
                                 )}
 
-                                <p className="text-muted mt-4">
-                                    Los items han sido registrados en el inventario con estado "En Stock"
+                                {/* Mostrar tabla de items que se pasaron a pedidos */}
+                                {successData.items && successData.items.length > 0 && (
+                                    <div className="card mb-4 border-info">
+                                        <div className="card-header bg-info text-white">
+                                            <h6 className="mb-0">
+                                                <i className="fas fa-boxes me-2"></i>
+                                                Items que se pasaron a Pedidos
+                                            </h6>
+                                        </div>
+                                        <div className="card-body p-0">
+                                            <div className="table-responsive" style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                                                <table className="table table-sm table-hover mb-0">
+                                                    <thead className="table-light sticky-top">
+                                                        <tr>
+                                                            <th className="px-3 py-2">#</th>
+                                                            <th className="px-3 py-2">Descripción</th>
+                                                            <th className="px-3 py-2 text-center">Cantidad</th>
+                                                            <th className="px-3 py-2 text-end">Precio Unit.</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {successData.items.map((item, index) => (
+                                                            <tr key={item.id || index}>
+                                                                <td className="px-3 py-2 text-muted">{index + 1}</td>
+                                                                <td className="px-3 py-2">
+                                                                    <div className="fw-bold">{item.description || 'Sin descripción'}</div>
+                                                                    {item.part_number && (
+                                                                        <small className="text-muted">Parte: {item.part_number}</small>
+                                                                    )}
+                                                                </td>
+                                                                <td className="px-3 py-2 text-center">
+                                                                    <span className="badge bg-primary">{item.quantity || 0}</span>
+                                                                </td>
+                                                                <td className="px-3 py-2 text-end">
+                                                                    ${parseFloat(item.unit_price || 0).toFixed(2)}
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                    <tfoot className="table-light">
+                                                        <tr>
+                                                            <td colSpan="2" className="px-3 py-2 fw-bold">
+                                                                <i className="fas fa-calculator me-2"></i>
+                                                                Total de Piezas:
+                                                            </td>
+                                                            <td className="px-3 py-2 text-center">
+                                                                <span className="badge bg-success fs-6">{calculateTotalPieces(successData.items)}</span>
+                                                            </td>
+                                                            <td className="px-3 py-2"></td>
+                                                        </tr>
+                                                    </tfoot>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <p className="text-muted text-center mt-3">
+                                    Los items han sido registrados en Pedidos con estado "Con Saldo"
                                 </p>
                             </div>
                             <div className="modal-footer justify-content-center">
@@ -728,7 +811,57 @@ const Quotations = () => {
                                     }}
                                 >
                                     <i className="fas fa-boxes me-2"></i>
-                                    Ver Inventario
+                                    Ver Pedidos
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal de Notas Internas */}
+            {showNoteModal && (
+                <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+                    <div className="modal-dialog modal-dialog-centered">
+                        <div className="modal-content">
+                            <div className="modal-header bg-warning text-dark">
+                                <h5 className="modal-title">
+                                    <StickyNote className="me-2" size={20} />
+                                    Nota Interna - {noteData.quotationNumber}
+                                </h5>
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    onClick={() => setShowNoteModal(false)}
+                                ></button>
+                            </div>
+                            <div className="modal-body">
+                                <p className="text-muted small mb-2">
+                                    Esta nota es para uso interno y no será visible para el cliente en el PDF.
+                                </p>
+                                <textarea
+                                    className="form-control"
+                                    rows="5"
+                                    placeholder="Escribe una nota interna..."
+                                    value={noteData.content}
+                                    onChange={(e) => setNoteData(prev => ({ ...prev, content: e.target.value }))}
+                                    autoFocus
+                                ></textarea>
+                            </div>
+                            <div className="modal-footer">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setShowNoteModal(false)}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    onClick={handleSaveInternalNote}
+                                >
+                                    Guardar Nota
                                 </button>
                             </div>
                         </div>

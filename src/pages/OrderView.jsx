@@ -127,6 +127,7 @@ const OrderView = () => {
                             <p className="mb-2"><strong>Cliente:</strong> {order.client_name}</p>
                             {order.client_company && <p className="mb-2"><strong>Empresa:</strong> {order.client_company}</p>}
                             {order.client_email && <p className="mb-2"><strong>Email:</strong> {order.client_email}</p>}
+                            {order.sold_to_company && <p className="mb-2"><strong>El cliente compró a:</strong> {order.sold_to_company}</p>}
                         </div>
                         <div className="col-md-6">
                             <p className="mb-2"><strong>Total Oferta al Cliente:</strong> ${parseFloat(order.total).toFixed(2)} {order.currency}</p>
@@ -202,11 +203,11 @@ const OrderView = () => {
                                     <th className="px-3">#</th>
                                     <th className="px-3">Descripción</th>
                                     <th className="px-3">No. Parte</th>
-                                    <th className="px-3">T.E.</th>
                                     <th className="px-3">Cantidad</th>
                                     <th className="px-3">Precio Unit. Cliente</th>
                                     <th className="px-3">Subtotal Cliente</th>
                                     <th className="px-3 bg-warning bg-opacity-10">Costo Total Proveedor</th>
+                                    <th className="px-3">Tiempo Entrega</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -215,7 +216,6 @@ const OrderView = () => {
                                         <td className="px-3">{index + 1}</td>
                                         <td className="px-3">{item.description}</td>
                                         <td className="px-3">{item.part_number || 'N/A'}</td>
-                                        <td className="px-3">{item.delivery_time || 'STOCK'}</td>
                                         <td className="px-3">{item.quantity}</td>
                                         <td className="px-3">${parseFloat(item.unit_price).toFixed(2)}</td>
                                         <td className="px-3">${parseFloat(item.subtotal).toFixed(2)}</td>
@@ -226,6 +226,7 @@ const OrderView = () => {
                                                 <span className="text-muted">No asignado</span>
                                             )}
                                         </td>
+                                        <td className="px-3">{item.supplier_delivery_time || item.delivery_time || 'ENTREGA INMEDIATA'}</td>
                                     </tr>
                                 ))}
                             </tbody>

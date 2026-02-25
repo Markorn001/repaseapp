@@ -2,18 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Building, User, MapPin, Mail, Globe, Save, ArrowLeft, MessageSquare, Phone } from 'lucide-react';
 import { API_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
 
 const ClientForm = ({ readOnly = false }) => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const { user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [users, setUsers] = useState([]);
     const [formData, setFormData] = useState({
         nombre: '',
         empresa: '',
+        rfc: '',
         contacto: '',
         email: '',
-        origen: 'Sitio Web',
+        origen: 'whats app',
         observaciones: '',
         shipping_address_1: '',
         shipping_address_2: '',
@@ -24,16 +27,29 @@ const ClientForm = ({ readOnly = false }) => {
         credit_amount: ''
     });
 
+    const isEditRestricted = id && user && user.role !== 'admin' && user.role !== 'supervisor';
+
     useEffect(() => {
         fetchUsers();
         if (id) {
             fetchClient();
         }
-    }, [id]);
+
+
+        // DEBUG: Verificar el rol del usuario
+        console.log('Usuario actual:', user);
+        console.log('Rol del usuario:', user?.role);
+        console.log('¿Es admin?', user?.role === 'admin');
+        console.log('¿Es supervisor?', user?.role === 'supervisor');
+        console.log('¿Es vendedor?', user?.role === 'vendedor');
+        console.log('¿Puede asignar vendedor?', user && (user.role === 'admin' || user.role === 'supervisor'));
+    }, [id, user]);
 
     const fetchUsers = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_users`);
+            const response = await fetch(`${API_URL}/get_users`, {
+                credentials: 'include'  // Enviar cookies de sesión
+            });
             const data = await response.json();
             setUsers(data);
         } catch (error) {
@@ -44,7 +60,9 @@ const ClientForm = ({ readOnly = false }) => {
     const fetchClient = async () => {
         try {
             setLoading(true);
-            const response = await fetch(`${API_URL}/get_client/${id}`);
+            const response = await fetch(`${API_URL}/get_client/${id}`, {
+                credentials: 'include'  // Enviar cookies de sesión
+            });
             const data = await response.json();
 
             if (data.error) {
@@ -55,6 +73,7 @@ const ClientForm = ({ readOnly = false }) => {
 
             setFormData({
                 ...data,
+                rfc: data.rfc || '',
                 preferred_shipping_address: String(data.preferred_shipping_address),
                 assigned_vendedor: data.user_id || '',
                 credit_authorized: data.credit_authorized == 1 ? 1 : 0,
@@ -91,6 +110,7 @@ const ClientForm = ({ readOnly = false }) => {
                 headers: {
                     'Content-Type': 'application/json',
                 },
+                credentials: 'include',  // Enviar cookies de sesión
                 body: JSON.stringify(formData)
             });
 
@@ -135,7 +155,7 @@ const ClientForm = ({ readOnly = false }) => {
                                                 onChange={handleChange}
                                                 placeholder="Nombre Completo"
                                                 required
-                                                readOnly={readOnly}
+                                                readOnly={readOnly || isEditRestricted}
                                             />
                                             <label htmlFor="nombre">
                                                 <User className="me-2" size={16} />Nombre Completo *
@@ -156,6 +176,23 @@ const ClientForm = ({ readOnly = false }) => {
                                             />
                                             <label htmlFor="empresa">
                                                 <Building className="me-2" size={16} />Empresa
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div className="col-md-6">
+                                        <div className="form-floating mb-3">
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                id="rfc"
+                                                name="rfc"
+                                                value={formData.rfc}
+                                                onChange={handleChange}
+                                                placeholder="RFC"
+                                                readOnly={readOnly}
+                                            />
+                                            <label htmlFor="rfc">
+                                                <Building className="me-2" size={16} />RFC
                                             </label>
                                         </div>
                                     </div>
@@ -189,7 +226,7 @@ const ClientForm = ({ readOnly = false }) => {
                                                 value={formData.email}
                                                 onChange={handleChange}
                                                 placeholder="Correo Electrónico"
-                                                readOnly={readOnly}
+                                                readOnly={readOnly || isEditRestricted}
                                             />
                                             <label htmlFor="email">
                                                 <Mail className="me-2" size={16} />Email
@@ -210,11 +247,10 @@ const ClientForm = ({ readOnly = false }) => {
                                                 disabled={readOnly}
                                             >
                                                 <option value="">Seleccionar Origen</option>
-                                                <option value="WhatsApp">WhatsApp</option>
-                                                <option value="Facebook">Facebook</option>
-                                                <option value="Instagram">Instagram</option>
-                                                <option value="Referido">Referido</option>
-                                                <option value="Sitio Web">Sitio Web</option>
+                                                <option value="whats app">whats app</option>
+                                                <option value="Asignado">Asignado</option>
+                                                <option value="E-mail">E-mail</option>
+                                                <option value="Llamada oficina">Llamada oficina</option>
                                                 <option value="Otro">Otro</option>
                                             </select>
                                             <label htmlFor="origen">
@@ -326,34 +362,36 @@ const ClientForm = ({ readOnly = false }) => {
                                     </div>
                                 </div>
 
-                                {/* Seller Assignment */}
-                                <div className="row">
-                                    <div className="col-md-6">
-                                        <div className="form-floating mb-3">
-                                            <select
-                                                className="form-select"
-                                                id="assigned_vendedor"
-                                                name="assigned_vendedor"
-                                                value={formData.assigned_vendedor}
-                                                onChange={handleChange}
-                                                disabled={readOnly}
-                                            >
-                                                <option value="">Sin asignar (asignar al usuario actual)</option>
-                                                {users.map(user => (
-                                                    <option key={user.id} value={user.id}>
-                                                        {user.full_name || user.username}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                            <label htmlFor="assigned_vendedor">
-                                                <User className="me-2" size={16} />Asignar a Vendedor
-                                            </label>
-                                            <div className="form-text">
-                                                Opcional: Selecciona un vendedor específico para este cliente
+                                {/* Seller Assignment - Solo para Administradores y Supervisores */}
+                                {user && (user.role === 'admin' || user.role === 'supervisor') && (
+                                    <div className="row">
+                                        <div className="col-md-6">
+                                            <div className="form-floating mb-3">
+                                                <select
+                                                    className="form-select"
+                                                    id="assigned_vendedor"
+                                                    name="assigned_vendedor"
+                                                    value={formData.assigned_vendedor}
+                                                    onChange={handleChange}
+                                                    disabled={readOnly}
+                                                >
+                                                    <option value="">Sin asignar (asignar al usuario actual)</option>
+                                                    {users.map(user => (
+                                                        <option key={user.id} value={user.id}>
+                                                            {user.full_name || user.username}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                <label htmlFor="assigned_vendedor">
+                                                    <User className="me-2" size={16} />Asignar a Vendedor
+                                                </label>
+                                                <div className="form-text">
+                                                    Opcional: Selecciona un vendedor específico para este cliente
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
+                                )}
 
                                 {/* Credit Authorization */}
                                 <div className="row mb-4">
@@ -422,9 +460,10 @@ const ClientForm = ({ readOnly = false }) => {
                                                 onClick={() => setFormData({
                                                     nombre: '',
                                                     empresa: '',
+                                                    rfc: '',
                                                     contacto: '',
                                                     email: '',
-                                                    origen: 'Sitio Web',
+                                                    origen: 'whats app',
                                                     observaciones: '',
                                                     shipping_address_1: '',
                                                     shipping_address_2: '',

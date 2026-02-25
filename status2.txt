@@ -1,0 +1,117 @@
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   .gitignore
+	modified:   backend/application/config/config.php
+	modified:   backend/application/config/database.php
+	modified:   backend/application/config/routes.php
+	modified:   backend/application/controllers/Api.php
+	modified:   backend/application/controllers/Clients.php
+	modified:   backend/application/controllers/DbCheckUsers.php
+	modified:   backend/application/controllers/ExitPassPdf.php
+	modified:   backend/application/controllers/Orders.php
+	modified:   backend/application/controllers/Pdf_generator.php
+	modified:   backend/application/models/Client_model.php
+	modified:   backend/application/models/Exit_pass_model.php
+	modified:   backend/application/models/Inventory_model.php
+	modified:   backend/application/models/Quotation_model.php
+	modified:   backend/application/models/User_model.php
+	modified:   backend/application/views/orders/pdf_template.php
+	modified:   backend/application/views/orders/view.php
+	modified:   backend/application/views/pdf/exit_pass_template.php
+	modified:   backend/application/views/pdf/quotation_template.php
+	modified:   backend/database/create_exit_passes_table.sql
+	modified:   backend/index.php
+	modified:   index.html
+	modified:   package-lock.json
+	modified:   package.json
+	modified:   src/App.jsx
+	modified:   src/components/layout/Layout.jsx
+	modified:   src/components/layout/Sidebar.jsx
+	modified:   src/config.js
+	modified:   src/index.css
+	modified:   src/pages/Brands.jsx
+	modified:   src/pages/ClientForm.jsx
+	modified:   src/pages/Clients.jsx
+	modified:   src/pages/Dashboard.jsx
+	modified:   src/pages/ExitPasses.jsx
+	modified:   src/pages/Inventory.jsx
+	modified:   src/pages/Login.jsx
+	modified:   src/pages/OrderEdit.jsx
+	modified:   src/pages/OrderView.jsx
+	modified:   src/pages/Orders.jsx
+	modified:   src/pages/QuotationForm.jsx
+	modified:   src/pages/Quotations.jsx
+	modified:   src/pages/Settings.jsx
+	modified:   src/pages/Suppliers.jsx
+	modified:   src/pages/UserForm.jsx
+	modified:   src/pages/Users.jsx
+	modified:   src/utils/excelGenerator.js
+	modified:   vite.config.js
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.claude/
+	.htaccess
+	ANALISIS_PERMISOS.md
+	AUTENTICACION.md
+	COLUMNA-ASESOR.md
+	CORRECCION_PERMISOS.md
+	EMAIL_VALIDATION.md
+	INSTALACION_PERMISOS.md
+	MIGRACION_DOMINIO.md
+	PERMISOS-CLIENTES.md
+	PERMISOS_DATABASE.md
+	PERMISOS_VISUAL.html
+	RESUMEN_IMPLEMENTACION.md
+	RESUMEN_PERMISOS.md
+	SELLER_ASSIGNMENT_RESTRICTIONS.md
+	SOLUCION-MYSQL.md
+	backend/PERMISOS_ACTUAL.md
+	backend/application/controllers/DbCheckClients.php
+	backend/application/controllers/DbCheckExitPassItems.php
+	backend/application/controllers/DbCheckExitPasses.php
+	backend/application/controllers/DbCheckInventory.php
+	backend/application/controllers/DbCheckOrderItems.php
+	backend/application/controllers/DbCheckQuotationItems.php
+	backend/application/controllers/DbCheckQuotations.php
+	backend/application/controllers/DbUpdateClientsRfc.php
+	backend/application/controllers/DbUpdateExitPasses.php
+	backend/application/controllers/DbUpdateExitPassesType.php
+	backend/application/controllers/DbUpdateOrderItems.php
+	backend/application/controllers/DbUpdateSoldTo.php
+	backend/application/controllers/Permissions.php
+	backend/application/logs/
+	backend/application/models/Permission_model.php
+	backend/check_permissions.php
+	backend/database/create_permissions_table.sql
+	backend/debug_baseurl.php
+	backend/export_permissions.php
+	backend/generate_permissions_report.php
+	backend/get_perms.php
+	backend/permissions_report.txt
+	backend/perms.json
+	backend/test_cors.php
+	backend/uploads/cotizaciones/1dea21b188f7f1c44c1468b2d5f0299a.png
+	backend/uploads/cotizaciones/6bf12c2a15443c50f295203ce177319b.jpg
+	backend/uploads/cotizaciones/d9e20ec3e328137f8100f51eecc86609.png
+	backend/uploads/cotizaciones/e6a575b48555db4315ff794fd118c638.png
+	backend/verification_result.txt
+	backend/verify_permissions.php
+	cotizador-react.code-workspace
+	debug_permissions.js
+	permissions_data.json
+	reparar-mysql.bat
+	src/components/ProtectedRoute.jsx
+	src/components/layout/Navbar.css
+	src/components/layout/Navbar.jsx
+	src/context/
+	src/utils/permissions.js
+	status.txt
+	status2.txt
+	test_permissions_api.html
+
+no changes added to commit (use "git add" and/or "git commit -a")

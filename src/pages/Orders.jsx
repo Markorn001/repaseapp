@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Edit, FileText, Calendar, User, Package, Download } from 'lucide-react';
+import { Eye, Edit, FileText, Calendar, User, Package, Download, StickyNote } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
 import ReactPaginate from 'react-paginate';
 
@@ -16,6 +16,10 @@ const Orders = () => {
         date_from: '',
         date_to: ''
     });
+
+    // Modal state for internal notes
+    const [showNoteModal, setShowNoteModal] = useState(false);
+    const [noteData, setNoteData] = useState({ id: null, content: '', orderNumber: '' });
 
     useEffect(() => {
         fetchOrders();
@@ -46,6 +50,40 @@ const Orders = () => {
     const handleSearch = () => {
         setLoading(true);
         fetchOrders();
+        fetchOrders();
+    };
+
+    const openNoteModal = (order) => {
+        setNoteData({
+            id: order.id,
+            content: order.internal_notes || '',
+            orderNumber: order.order_number
+        });
+        setShowNoteModal(true);
+    };
+
+    const handleSaveInternalNote = async () => {
+        if (!noteData.id) return;
+
+        try {
+            const response = await fetch(`${API_URL}/update_internal_note/${noteData.id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ internal_notes: noteData.content })
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                // Update local state without reload
+                setOrders(prev => prev.map(o => o.id === noteData.id ? { ...o, internal_notes: noteData.content } : o));
+                setShowNoteModal(false);
+            } else {
+                alert('Error al guardar nota: ' + data.message);
+            }
+        } catch (error) {
+            console.error('Error saving note:', error);
+            alert('Error de conexión');
+        }
     };
 
     const filteredOrders = orders;
@@ -181,6 +219,7 @@ const Orders = () => {
                                     <th className="py-3 px-4">Tipo</th>
                                     <th className="py-3 px-4">Fecha</th>
                                     <th className="py-3 px-4">Total Cliente</th>
+                                    <th className="py-3 px-4">Total Proveedor</th>
                                     <th className="py-3 px-4">Creado por</th>
                                     <th className="py-3 px-4 text-center">Acciones</th>
                                 </tr>
@@ -188,7 +227,7 @@ const Orders = () => {
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan="8" className="text-center py-5 text-muted">
+                                        <td colSpan="9" className="text-center py-5 text-muted">
                                             <div className="spinner-border text-primary me-2" role="status">
                                                 <span className="visually-hidden">Loading...</span>
                                             </div>
@@ -197,7 +236,7 @@ const Orders = () => {
                                     </tr>
                                 ) : filteredOrders.length === 0 ? (
                                     <tr>
-                                        <td colSpan="8" className="text-center py-5 text-muted">
+                                        <td colSpan="9" className="text-center py-5 text-muted">
                                             No hay solicitudes de compra registradas aún.
                                         </td>
                                     </tr>
@@ -234,6 +273,9 @@ const Orders = () => {
                                             <td className="px-4 fw-bold text-success">
                                                 ${parseFloat(order.total).toFixed(2)} {order.currency}
                                             </td>
+                                            <td className="px-4 fw-bold text-danger">
+                                                ${parseFloat(order.total_supplier || 0).toFixed(2)} {order.order_currency || order.currency}
+                                            </td>
                                             <td className="px-4 small">
                                                 <div className="d-flex align-items-center gap-1">
                                                     <User size={14} />
@@ -255,6 +297,13 @@ const Orders = () => {
                                                         onClick={() => navigate(`/orders/edit/${order.id}`)}
                                                     >
                                                         <Edit size={16} />
+                                                    </button>
+                                                    <button
+                                                        className={`btn ${order.internal_notes ? 'btn-warning' : 'btn-outline-secondary'}`}
+                                                        title={order.internal_notes ? "Ver/Editar Nota Interna" : "Agregar Nota Interna"}
+                                                        onClick={() => openNoteModal(order)}
+                                                    >
+                                                        <StickyNote size={16} />
                                                     </button>
 
                                                     <button
@@ -305,6 +354,56 @@ const Orders = () => {
                     </div>
                 )}
             </div>
+
+            {/* Modal de Notas Internas */}
+            {showNoteModal && (
+                <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+                    <div className="modal-dialog modal-dialog-centered">
+                        <div className="modal-content">
+                            <div className="modal-header bg-warning text-dark">
+                                <h5 className="modal-title">
+                                    <StickyNote className="me-2" size={20} />
+                                    Nota Interna - {noteData.orderNumber}
+                                </h5>
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    onClick={() => setShowNoteModal(false)}
+                                ></button>
+                            </div>
+                            <div className="modal-body">
+                                <p className="text-muted small mb-2">
+                                    Esta nota es para uso interno y no será visible en la orden de compra impresa.
+                                </p>
+                                <textarea
+                                    className="form-control"
+                                    rows="5"
+                                    placeholder="Escribe una nota interna para esta orden..."
+                                    value={noteData.content}
+                                    onChange={(e) => setNoteData(prev => ({ ...prev, content: e.target.value }))}
+                                    autoFocus
+                                ></textarea>
+                            </div>
+                            <div className="modal-footer">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setShowNoteModal(false)}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    onClick={handleSaveInternalNote}
+                                >
+                                    Guardar Nota
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

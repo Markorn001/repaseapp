@@ -70,15 +70,15 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 | The $query_builder variables lets you determine whether or not to load
 | the query builder class.
 */
-$active_group = 'localhost';
+$active_group = 'default';
 $query_builder = TRUE;
 
 $db['default'] = array(
 	'dsn'	=> '',
-	'hostname' => '5.183.9.130',
-	'username' => 'rambus',
-	'password' => 'DS2021',
-	'database' => 'cotizador',
+	'hostname' => 'www.repase.mx',
+	'username' => 'repasemx_app',
+	'password' => 'Repase.2025$.',
+	'database' => 'repasemx_react',
 	'dbdriver' => 'mysqli',
 	'dbprefix' => '',
 	'pconnect' => FALSE,

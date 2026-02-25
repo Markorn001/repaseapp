@@ -51,7 +51,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 */
 $route['default_controller'] = 'welcome';
 $route['404_override'] = '';
-$route['translate_uri_dashes'] = FALSE;
+$route['translate_uri_dashes'] = TRUE;
 
 // Rutas para PDF Generator
 $route['pdf_generator/quotation/(:num)'] = 'pdf_generator/quotation/$1';
@@ -60,3 +60,22 @@ $route['pdf_generator/test'] = 'pdf_generator/test';
 // Rutas para notas internas de cotizaciones (API)
 $route['cotizaciones/(:num)/notes']['GET'] = 'cotizaciones/get_notes/$1';
 $route['cotizaciones/(:num)/notes']['POST'] = 'cotizaciones/save_notes/$1';
+
+// =====================================================
+// Rutas para API de Permisos
+// =====================================================
+$route['api/permissions']['OPTIONS'] = 'permissions/index';                // Preflight requests
+$route['api/permissions']['GET'] = 'permissions/index';                    // Obtener todos los permisos
+$route['api/permissions']['PUT'] = 'permissions/update';                   // Actualizar permisos
+$route['api/permissions/my']['OPTIONS'] = 'permissions/my_permissions';
+$route['api/permissions/my']['GET'] = 'permissions/my_permissions';        // Obtener permisos del usuario actual
+$route['api/permissions/role/(:any)']['OPTIONS'] = 'permissions/by_role/$1';
+$route['api/permissions/role/(:any)']['GET'] = 'permissions/by_role/$1';   // Obtener permisos por rol
+$route['api/permissions/check']['OPTIONS'] = 'permissions/check';
+$route['api/permissions/check']['POST'] = 'permissions/check';             // Verificar permiso específico
+$route['api/permissions/reset']['OPTIONS'] = 'permissions/reset';
+$route['api/permissions/reset']['POST'] = 'permissions/reset';             // Resetear a valores por defecto
+$route['api/permissions/stats']['OPTIONS'] = 'permissions/stats';
+$route['api/permissions/stats']['GET'] = 'permissions/stats';              // Estadísticas de permisos
+$route['api/permissions/available']['OPTIONS'] = 'permissions/available';
+$route['api/permissions/available']['GET'] = 'permissions/available';      // Listar permisos disponibles

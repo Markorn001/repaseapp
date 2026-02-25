@@ -285,9 +285,8 @@ class Orders extends CI_Controller {
         // Calcular totales
         $subtotal_supplier = 0;
         foreach ($items as $item) {
-            if (isset($cost_map[$item->id]) && $cost_map[$item->id]) {
-                $subtotal_supplier += $cost_map[$item->id];
-            }
+            $unit_cost = isset($cost_map[$item->id]) ? floatval($cost_map[$item->id]) : 0;
+            $subtotal_supplier += ($unit_cost * $item->quantity);
         }
         
         // Si es internacional, IVA es 0
@@ -599,16 +598,16 @@ class Orders extends CI_Controller {
             
             // Items
             foreach ($items as $item) {
-                $supplier_cost = isset($cost_map[$item->id]) ? $cost_map[$item->id] : 0;
-                $unit_price_supplier = $supplier_cost > 0 && $item->quantity > 0 ? $supplier_cost / $item->quantity : 0;
+                $unit_cost_supplier = isset($cost_map[$item->id]) ? floatval($cost_map[$item->id]) : 0;
+                $line_total_supplier = $unit_cost_supplier * $item->quantity;
                 
                 $sheet->setCellValue('A' . $row, $item->item_number);
                 $sheet->setCellValue('B' . $row, $item->description);
                 $sheet->setCellValue('C' . $row, $item->part_number ?: '');
                 $sheet->setCellValue('D' . $row, $item->delivery_time ?: 'STOCK');
                 $sheet->setCellValue('E' . $row, $item->quantity);
-                $sheet->setCellValue('F' . $row, $unit_price_supplier);
-                $sheet->setCellValue('G' . $row, $supplier_cost);
+                $sheet->setCellValue('F' . $row, $unit_cost_supplier);
+                $sheet->setCellValue('G' . $row, $line_total_supplier);
                 
                 // Aplicar estilos alternados para mejor legibilidad
                 $rowStyle = $borderedStyle;
@@ -866,9 +865,8 @@ class Orders extends CI_Controller {
         // Calcular totales
         $subtotal_supplier = 0;
         foreach ($items as $item) {
-            if (isset($cost_map[$item->id]) && $cost_map[$item->id]) {
-                $subtotal_supplier += $cost_map[$item->id];
-            }
+            $unit_cost = isset($cost_map[$item->id]) ? floatval($cost_map[$item->id]) : 0;
+            $subtotal_supplier += ($unit_cost * $item->quantity);
         }
         
         // Si es internacional, IVA es 0

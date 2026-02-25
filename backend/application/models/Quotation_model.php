@@ -11,10 +11,16 @@ class Quotation_model extends CI_Model {
     /**
      * Obtener todas las cotizaciones
      */
-    public function get_all_quotations() {
+    public function get_all_quotations($user_id = null, $user_role = null) {
         $this->db->select('q.*, u.username as created_by_name');
         $this->db->from($this->table . ' q');
         $this->db->join('users u', 'u.id = q.created_by', 'left');
+        
+        // Filter by user role if it's a "vendedor"
+        if ($user_role === 'vendedor' && $user_id) {
+            $this->db->where('q.created_by', $user_id);
+        }
+        
         $this->db->order_by('q.created_at', 'DESC');
         
         $query = $this->db->get();
@@ -226,7 +232,7 @@ class Quotation_model extends CI_Model {
      * Obtener cotización por ID
      */
     public function get_quotation_by_id($id) {
-        $this->db->select('q.*, u.username as created_by_name, u.phone as created_by_phone');
+        $this->db->select('q.*, u.username as created_by_username, IFNULL(u.full_name, u.username) as created_by_name, u.phone as created_by_phone');
         $this->db->from($this->table . ' q');
         $this->db->join('users u', 'u.id = q.created_by', 'left');
         $this->db->where('q.id', $id);
@@ -621,7 +627,14 @@ class Quotation_model extends CI_Model {
         $filter_numero = '', $filter_cliente = '', $filter_empresa = '', $filter_marca = '', 
         $filter_fecha = '', $filter_total = '', $filter_creado = ''
     ) {
-        $this->db->select('q.*, u.username as created_by_name, u.phone as created_by_phone, s.company_name as supplier_name');
+        $this->db->select('q.*, q.order_currency, u.username as created_by_name, u.phone as created_by_phone, s.company_name as supplier_name, 
+        (
+            SELECT SUM(osi.supplier_cost * qi.quantity) * 
+            (CASE WHEN q.order_apply_iva = 1 THEN 1.16 ELSE 1 END)
+            FROM order_supplier_items osi 
+            JOIN quotation_items qi ON qi.id = osi.quotation_item_id 
+            WHERE osi.quotation_id = q.id
+        ) as total_supplier');
         $this->db->from($this->table . ' q');
         $this->db->join('users u', 'u.id = q.created_by', 'left');
         $this->db->join('suppliers s', 's.id = q.order_supplier_id', 'left');

@@ -118,13 +118,28 @@
         </div>
     </div>
 
+    <!-- Información del Remitente -->
+    <div style="margin-bottom: 20px; background-color: #f8f9fa; padding: 15px; border-left: 4px solid #007bff;">
+        <div class="info-title" style="color: #007bff;">REMITENTE</div>
+        <div class="info-content">
+            <strong>Refacciones Partes y Servicios para Grúas Industriales</strong><br>
+            <strong>RFC:</strong> RPS120125LT7<br>
+            Calle San Jerónimo 207 interior 4, Colonia Tlaltenango<br>
+            Cuernavaca, Morelos, México CP: 62170<br>
+            <strong>Tel:</strong> 777 365 3336
+        </div>
+    </div>
+
     <div class="info-section">
         <div class="info-box">
-            <div class="info-title">CLIENTE</div>
+            <div class="info-title">DESTINATARIO</div>
             <div class="info-content">
                 <strong><?php echo $pass->client_name; ?></strong><br>
                 <?php if($pass->client_company): ?>
                     <?php echo $pass->client_company; ?><br>
+                <?php endif; ?>
+                <?php if(!empty($client_rfc)): ?>
+                    <strong>RFC:</strong> <?php echo $client_rfc; ?><br>
                 <?php endif; ?>
             </div>
         </div>
@@ -132,6 +147,24 @@
             <div class="info-title">DIRECCIÓN DE ENTREGA</div>
             <div class="info-content">
                 <?php echo nl2br($pass->delivery_address ?: 'No especificada'); ?>
+                
+                <?php if (!empty($pass->shipping_method) || !empty($pass->shipping_type) || !empty($pass->internal_reference)): ?>
+                    <div style="margin-top: 10px; border-top: 1px dashed #ccc; padding-top: 5px;">
+                        <?php if (!empty($pass->shipping_method)): ?>
+                            <div style="margin-bottom: 2px;"><strong>PAQUETERÍA:</strong> <?php echo $pass->shipping_method; ?></div>
+                        <?php endif; ?>
+                        
+                        <?php if (!empty($pass->shipping_type)): ?>
+                            <div style="margin-bottom: 5px;"><strong>FORMA DE ENVÍO:</strong> <?php echo $pass->shipping_type; ?></div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($pass->internal_reference)): ?>
+                            <div style="margin-bottom: 5px;">
+                                <strong >REF. INTERNA:</strong> <?php echo htmlspecialchars($pass->internal_reference); ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -145,13 +178,14 @@
     </div>
     <?php endif; ?>
 
+
+
     <table>
         <thead>
             <tr>
-                <th style="width: 50%;">Descripción</th>
-                <th style="width: 25%;">Proyecto / Referencia</th>
+                <th style="width: 65%;">Descripción</th>
                 <th style="width: 10%; text-align: center;">Cantidad</th>
-                <th style="width: 15%;">Notas</th>
+                <th style="width: 25%;">Notas</th>
             </tr>
         </thead>
         <tbody>
@@ -165,9 +199,6 @@
                     <strong><?php echo $item->item_description; ?></strong><br>
                     <small style="color: #666;">NP: <?php echo $item->part_number; ?> | Marca: <?php echo $item->brand; ?></small>
                 </td>
-                <td>
-                    <?php echo $item->order_number; ?><br>
-                </td>
                 <td style="text-align: center; font-weight: bold; font-size: 14px;">
                     <?php echo $item->quantity_sent; ?>
                 </td>
@@ -179,7 +210,7 @@
         </tbody>
         <tfoot>
             <tr style="background-color: #f8f9fa;">
-                <td colspan="2" style="text-align: right; font-weight: bold; padding: 10px; border-top: 2px solid #ddd;">TOTAL PARTIDAS: <?php echo count($items); ?></td>
+                <td colspan="1" style="text-align: right; font-weight: bold; padding: 10px; border-top: 2px solid #ddd;">TOTAL PARTIDAS: <?php echo count($items); ?></td>
                 <td style="text-align: center; font-weight: bold; padding: 10px; border-top: 2px solid #ddd; font-size: 14px;"><?php echo $total_pieces; ?></td>
                 <td style="border-top: 2px solid #ddd;"></td>
             </tr>

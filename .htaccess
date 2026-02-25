@@ -1,0 +1,15 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /opera360/
+    
+    # Si la petición es para el backend, no redirigir
+    RewriteCond %{REQUEST_URI} ^/opera360/backend
+    RewriteRule ^ - [L]
+    
+    # Si el archivo o directorio existe, servirlo directamente
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    
+    # Redirigir todas las demás peticiones a index.html (para React Router)
+    RewriteRule ^ index.html [L]
+</IfModule>

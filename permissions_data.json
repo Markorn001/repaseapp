@@ -1,0 +1,137 @@
+[
+    {
+        "role": "admin",
+        "permission_key": "brands",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "brands",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "brands",
+        "has_access": "1"
+    },
+    {
+        "role": "admin",
+        "permission_key": "clients",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "clients",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "clients",
+        "has_access": "1"
+    },
+    {
+        "role": "admin",
+        "permission_key": "dashboard",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "dashboard",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "dashboard",
+        "has_access": "1"
+    },
+    {
+        "role": "admin",
+        "permission_key": "exit_passes",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "exit_passes",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "exit_passes",
+        "has_access": "1"
+    },
+    {
+        "role": "admin",
+        "permission_key": "inventory",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "inventory",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "inventory",
+        "has_access": "1"
+    },
+    {
+        "role": "admin",
+        "permission_key": "orders",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "orders",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "orders",
+        "has_access": "1"
+    },
+    {
+        "role": "admin",
+        "permission_key": "quotations",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "quotations",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "quotations",
+        "has_access": "1"
+    },
+    {
+        "role": "admin",
+        "permission_key": "settings",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "settings",
+        "has_access": "0"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "settings",
+        "has_access": "0"
+    },
+    {
+        "role": "admin",
+        "permission_key": "suppliers",
+        "has_access": "1"
+    },
+    {
+        "role": "supervisor",
+        "permission_key": "suppliers",
+        "has_access": "1"
+    },
+    {
+        "role": "vendedor",
+        "permission_key": "suppliers",
+        "has_access": "1"
+    }
+]

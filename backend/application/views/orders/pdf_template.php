@@ -291,8 +291,8 @@
             </thead>
             <tbody>
                 <?php foreach ($items as $item): 
-                    $supplier_cost = isset($cost_map[$item->id]) ? $cost_map[$item->id] : 0;
-                    $unit_price_supplier = $supplier_cost > 0 && $item->quantity > 0 ? $supplier_cost / $item->quantity : 0;
+                    $unit_cost_supplier = isset($cost_map[$item->id]) ? floatval($cost_map[$item->id]) : 0;
+                    $line_total_supplier = $unit_cost_supplier * $item->quantity;
                 ?>
                     <tr>
                         <td><?php echo $item->item_number; ?></td>
@@ -300,8 +300,8 @@
                         <td><?php echo htmlspecialchars($item->part_number ?: ''); ?></td>
                         <td><?php echo htmlspecialchars($item->delivery_time ?: 'STOCK'); ?></td>
                         <td><?php echo $item->quantity; ?></td>
-                        <td>$ <?php echo number_format($unit_price_supplier, 2); ?></td>
-                        <td>$ <?php echo number_format($supplier_cost, 2); ?></td>
+                        <td>$ <?php echo number_format($unit_cost_supplier, 2); ?></td>
+                        <td>$ <?php echo number_format($line_total_supplier, 2); ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

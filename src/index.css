@@ -193,9 +193,15 @@ button {
 .main-content {
   margin-left: 260px;
   flex: 1;
-  padding: 2rem;
   background: var(--bg-body);
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-content {
+  flex: 1;
+  padding: 2rem;
 }
 
 .logo-container {
@@ -208,6 +214,13 @@ button {
   font-weight: 800;
   color: var(--primary);
   letter-spacing: -0.025em;
+}
+
+.sidebar-logo {
+  max-height: 60px;
+  width: auto;
+  display: block;
+  margin: 0 auto;
 }
 
 .nav-menu {
@@ -246,4 +259,28 @@ button {
   margin-top: auto;
   border-top: 1px solid var(--border);
   padding-top: 1rem;
+}
+
+/* Loading Screen */
+.loading-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: var(--bg-body);
+  gap: 1rem;
+}
+
+.loading-screen .spinner-border {
+  width: 3rem;
+  height: 3rem;
+  border-width: 0.3rem;
+  border-color: var(--primary);
+  border-right-color: transparent;
+}
+
+.loading-screen p {
+  color: var(--text-muted);
+  font-weight: 500;
 }

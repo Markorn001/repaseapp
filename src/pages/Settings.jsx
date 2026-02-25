@@ -1,13 +1,141 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Trash2, CheckCircle, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Trash2, CheckCircle, RefreshCw, Users, Shield } from 'lucide-react';
 import { API_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
 
 const Settings = () => {
+    const navigate = useNavigate();
+    const { user } = useAuth();
     const [showResetModal, setShowResetModal] = useState(false);
     const [confirmationWord, setConfirmationWord] = useState('');
     const [loading, setLoading] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
     const [errorMessage, setErrorMessage] = useState('');
+
+    // Estado de permisos por rol
+    const [permissions, setPermissions] = useState({
+        admin: {
+            dashboard: true,
+            quotations: true,
+            orders: true,
+            inventory: true,
+            exit_passes: true,
+            brands: true,
+            clients: true,
+            suppliers: true,
+            settings: true
+        },
+        supervisor: {
+            dashboard: true,
+            quotations: true,
+            orders: true,
+            inventory: true,
+            exit_passes: true,
+            brands: true,
+            clients: true,
+            suppliers: true,
+            settings: false
+        },
+        vendedor: {
+            dashboard: true,
+            quotations: true,
+            orders: true,
+            inventory: true,
+            exit_passes: true,
+            brands: false,
+            clients: true,
+            suppliers: false,
+            settings: false
+        }
+    });
+
+    const [permissionsChanged, setPermissionsChanged] = useState(false);
+
+    // Cargar permisos desde la API al montar el componente
+    useEffect(() => {
+        const fetchPermissions = async () => {
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch(`${API_URL}/permissions`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success && result.data) {
+                        setPermissions(result.data);
+                    }
+                }
+            } catch (error) {
+                console.error('Error al cargar permisos:', error);
+            }
+        };
+
+        fetchPermissions();
+    }, []);
+
+    const handlePermissionChange = (role, permission) => {
+        setPermissions(prev => ({
+            ...prev,
+            [role]: {
+                ...prev[role],
+                [permission]: !prev[role][permission]
+            }
+        }));
+        setPermissionsChanged(true);
+    };
+
+    const handleSavePermissions = async () => {
+        setLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${API_URL}/permissions`, {
+                method: 'PUT',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(permissions)
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.success) {
+                setPermissionsChanged(false);
+                setSuccessMessage('Permisos guardados correctamente en la base de datos. Los cambios se aplicarán inmediatamente para todos los usuarios.');
+                setTimeout(() => setSuccessMessage(''), 5000);
+
+                // Limpiar localStorage antiguo
+                localStorage.removeItem('menuPermissions');
+
+                // Disparar evento para que otros componentes se actualicen
+                window.dispatchEvent(new Event('permissionsUpdated'));
+            } else {
+                setErrorMessage(result.message || 'Error al guardar los permisos');
+            }
+        } catch (error) {
+            console.error('Error saving permissions:', error);
+            setErrorMessage('Error de conexión con el servidor al guardar los permisos.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Verificar que el usuario sea admin
+    useEffect(() => {
+        if (user && user.role !== 'admin') {
+            alert('No tienes permisos para acceder a esta sección.');
+            navigate('/');
+        }
+    }, [user, navigate]);
 
     const handleReset = async () => {
         if (confirmationWord !== 'reset') {
@@ -70,6 +198,340 @@ const Settings = () => {
                         </div>
                     </div>
 
+                    {/* Gestión de Usuarios */}
+                    <div className="card shadow mb-4">
+                        <div className="card-header py-3">
+                            <h6 className="m-0 font-weight-bold text-primary d-flex align-items-center">
+                                <Users className="me-2" size={20} />
+                                Gestión de Usuarios
+                            </h6>
+                        </div>
+                        <div className="card-body">
+                            <p className="mb-4">
+                                Administra los usuarios del sistema. Podrás crear, editar y eliminar cuentas de usuario.
+                            </p>
+                            <button
+                                className="btn btn-primary"
+                                onClick={() => navigate('/users')}
+                            >
+                                <Users className="me-2" size={18} />
+                                Ir a Gestión de Usuarios
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Permisos de Menú por Rol */}
+                    <div className="card shadow mb-4">
+                        <div className="card-header py-3">
+                            <h6 className="m-0 font-weight-bold text-primary d-flex align-items-center">
+                                <Shield className="me-2" size={20} />
+                                Permisos de Menú por Rol
+                            </h6>
+                        </div>
+                        <div className="card-body">
+                            <p className="mb-4 text-muted">
+                                Tabla de permisos de acceso al menú según el rol del usuario.
+                            </p>
+
+                            <div className="table-responsive">
+                                <table className="table table-bordered table-hover">
+                                    <thead className="table-light">
+                                        <tr>
+                                            <th>Sección del Menú</th>
+                                            <th className="text-center">
+                                                <div className="d-flex flex-column align-items-center">
+                                                    <Shield size={18} className="text-danger mb-1" />
+                                                    <span>Admin</span>
+                                                </div>
+                                            </th>
+                                            <th className="text-center">
+                                                <div className="d-flex flex-column align-items-center">
+                                                    <Shield size={18} className="text-warning mb-1" />
+                                                    <span>Supervisor</span>
+                                                </div>
+                                            </th>
+                                            <th className="text-center">
+                                                <div className="d-flex flex-column align-items-center">
+                                                    <Shield size={18} className="text-info mb-1" />
+                                                    <span>Vendedor</span>
+                                                </div>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>Dashboard</strong></td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.dashboard}
+                                                    onChange={() => handlePermissionChange('admin', 'dashboard')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.dashboard}
+                                                    onChange={() => handlePermissionChange('supervisor', 'dashboard')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.dashboard}
+                                                    onChange={() => handlePermissionChange('vendedor', 'dashboard')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Cotizaciones</strong></td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.quotations}
+                                                    onChange={() => handlePermissionChange('admin', 'quotations')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.quotations}
+                                                    onChange={() => handlePermissionChange('supervisor', 'quotations')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.quotations}
+                                                    onChange={() => handlePermissionChange('vendedor', 'quotations')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Solicitudes de Compra</strong></td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.orders}
+                                                    onChange={() => handlePermissionChange('admin', 'orders')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.orders}
+                                                    onChange={() => handlePermissionChange('supervisor', 'orders')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.orders}
+                                                    onChange={() => handlePermissionChange('vendedor', 'orders')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Pedidos</strong></td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.inventory}
+                                                    onChange={() => handlePermissionChange('admin', 'inventory')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.inventory}
+                                                    onChange={() => handlePermissionChange('supervisor', 'inventory')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.inventory}
+                                                    onChange={() => handlePermissionChange('vendedor', 'inventory')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Pases de Salida</strong></td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.exit_passes}
+                                                    onChange={() => handlePermissionChange('admin', 'exit_passes')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.exit_passes}
+                                                    onChange={() => handlePermissionChange('supervisor', 'exit_passes')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.exit_passes}
+                                                    onChange={() => handlePermissionChange('vendedor', 'exit_passes')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr className="table-active">
+                                            <td><strong>Catálogos</strong></td>
+                                            <td colSpan="3" className="text-center text-muted"><em>Ver sub-secciones</em></td>
+                                        </tr>
+                                        <tr>
+                                            <td className="ps-4">↳ Marcas</td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.brands}
+                                                    onChange={() => handlePermissionChange('admin', 'brands')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.brands}
+                                                    onChange={() => handlePermissionChange('supervisor', 'brands')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.brands}
+                                                    onChange={() => handlePermissionChange('vendedor', 'brands')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td className="ps-4">↳ Clientes</td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.clients}
+                                                    onChange={() => handlePermissionChange('admin', 'clients')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.clients}
+                                                    onChange={() => handlePermissionChange('supervisor', 'clients')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.clients}
+                                                    onChange={() => handlePermissionChange('vendedor', 'clients')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td className="ps-4">↳ Proveedores</td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.suppliers}
+                                                    onChange={() => handlePermissionChange('admin', 'suppliers')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.suppliers}
+                                                    onChange={() => handlePermissionChange('supervisor', 'suppliers')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.suppliers}
+                                                    onChange={() => handlePermissionChange('vendedor', 'suppliers')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Configuración</strong></td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.admin.settings}
+                                                    onChange={() => handlePermissionChange('admin', 'settings')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.supervisor.settings}
+                                                    onChange={() => handlePermissionChange('supervisor', 'settings')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                            <td className="text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={permissions.vendedor.settings}
+                                                    onChange={() => handlePermissionChange('vendedor', 'settings')}
+                                                    className="form-check-input"
+                                                />
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {permissionsChanged && (
+                                <div className="alert alert-warning mt-3">
+                                    <strong>⚠️ Hay cambios sin guardar.</strong> Haz clic en "Guardar Cambios" para aplicar los nuevos permisos.
+                                </div>
+                            )}
+
+                            <div className="d-flex justify-content-between align-items-center mt-3">
+                                <div className="alert alert-info mb-0 flex-grow-1 me-3">
+                                    <strong>Instrucciones:</strong> Marca o desmarca los checkboxes para configurar los permisos de cada rol. Los cambios se aplicarán al recargar la página.
+                                </div>
+                                <button
+                                    className="btn btn-success btn-lg"
+                                    onClick={handleSavePermissions}
+                                    disabled={!permissionsChanged}
+                                >
+                                    <CheckCircle size={20} className="me-2" />
+                                    Guardar Cambios
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     {/* Zona de Peligro */}
                     <div className="card shadow mb-4 border-left-danger">
                         <div className="card-header py-3 bg-danger text-white">
@@ -85,8 +547,8 @@ const Settings = () => {
                                 Esto incluye:
                             </p>
                             <ul className="mb-4 text-gray-700">
-                                <li>❌ <strong>Inventario:</strong> Todas las existencias y movimientos.</li>
-                                <li>❌ <strong>Pedidos:</strong> Todas las cotizaciones y órdenes de compra.</li>
+                                <li>❌ <strong>Pedidos:</strong> Todas las existencias y movimientos.</li>
+                                <li>❌ <strong>Solicitudes de Compra:</strong> Todas las cotizaciones y órdenes de compra.</li>
                                 <li>❌ <strong>Pases de Salida:</strong> Todo el historial de entregas.</li>
                             </ul>
                             <div className="alert alert-warning">
@@ -128,7 +590,7 @@ const Settings = () => {
                             <div className="modal-body">
                                 <p className="text-danger fw-bold">Esta acción NO se puede deshacer.</p>
                                 <p>
-                                    Estás a punto de borrar todo el <strong>Inventario</strong>, <strong>Pedidos</strong> y <strong>Pases de Salida</strong>.
+                                    Estás a punto de borrar todo el <strong>Pedidos</strong>, <strong>Solicitudes de Compra</strong> y <strong>Pases de Salida</strong>.
                                 </p>
                                 <hr />
                                 <div className="mb-3">

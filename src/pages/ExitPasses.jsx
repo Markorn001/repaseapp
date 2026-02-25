@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Package, TrendingUp, CheckCircle, Truck, Save, Trash2, X, Printer } from 'lucide-react';
+import { Plus, Package, TrendingUp, CheckCircle, Truck, Save, Trash2, Printer, Search } from 'lucide-react';
 import { API_URL } from '../config';
 
 const ExitPasses = () => {
-    const navigate = useNavigate();
 
     // Main Data States
     const [clientsSummary, setClientsSummary] = useState([]);
     const [passes, setPasses] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [showPendingOnly, setShowPendingOnly] = useState(true);
+    const [clientSearch, setClientSearch] = useState('');
 
     const handleDownloadPdf = (id) => {
         const baseUrl = API_URL.replace('/api', '');
@@ -25,9 +25,79 @@ const ExitPasses = () => {
     const [inventory, setInventory] = useState([]);
     const [selectedItems, setSelectedItems] = useState([]);
     const [deliveryAddress, setDeliveryAddress] = useState('');
+    const [shippingMethod, setShippingMethod] = useState('');
+    const [shippingType, setShippingType] = useState('');
     const [notes, setNotes] = useState('');
+    const [internalReference, setInternalReference] = useState('');
     const [formLoading, setFormLoading] = useState(false);
     const [createdPass, setCreatedPass] = useState(null);
+
+    // Return Modal State
+    const [showReturnModal, setShowReturnModal] = useState(false);
+    const [returnPassId, setReturnPassId] = useState(null);
+    const [returnReason, setReturnReason] = useState('');
+
+    // Generic Alert Modal State
+    const [alertModal, setAlertModal] = useState({ show: false, title: '', message: '', type: 'danger' });
+
+    // Generic Confirm Modal State
+    const [confirmModal, setConfirmModal] = useState({ show: false, title: '', message: '', onConfirm: null, type: 'primary' });
+
+    // Filter State
+    const [filters, setFilters] = useState({
+        pass_number: '',
+        client_name: '',
+        client_company: '',
+        status: 'pending',
+        internal_reference: '',
+        date: ''
+    });
+
+    const handleFilterChange = (key, value) => {
+        setFilters(prev => ({
+            ...prev,
+            [key]: value
+        }));
+    };
+
+    // Filtered Passes Logic
+    const filteredPasses = passes.filter(pass => {
+        const matchStatus = filters.status === 'all' || filters.status === '' || pass.status === filters.status;
+        const matchPassNumber = !filters.pass_number || (pass.pass_number || '').toLowerCase().includes(filters.pass_number.toLowerCase());
+        const matchClient = !filters.client_name || (pass.client_name || '').toLowerCase().includes(filters.client_name.toLowerCase());
+        const matchCompany = !filters.client_company || (pass.client_company || '').toLowerCase().includes(filters.client_company.toLowerCase());
+        const matchRef = !filters.internal_reference || (pass.internal_reference || '').toLowerCase().includes(filters.internal_reference.toLowerCase());
+
+        let matchDate = true;
+        if (filters.date) {
+            const filterDate = new Date(filters.date + 'T00:00:00');
+            const passDate = new Date(pass.created_at);
+            if (filterDate.toLocaleDateString() !== passDate.toLocaleDateString()) {
+                matchDate = false;
+            }
+        }
+
+        return matchStatus && matchPassNumber && matchClient && matchCompany && matchRef && matchDate;
+    });
+
+    const filteredClientsSummary = clientsSummary.filter(client => {
+        let match = true;
+
+        if (showPendingOnly && Number(client.available_items) === 0 && Number(client.available_pieces) === 0) {
+            match = false;
+        }
+
+        if (clientSearch) {
+            const searchLower = clientSearch.toLowerCase();
+            const matchName = (client.client_name || '').toLowerCase().includes(searchLower);
+            const matchCompany = (client.client_company || '').toLowerCase().includes(searchLower);
+            if (!matchName && !matchCompany) {
+                match = false;
+            }
+        }
+
+        return match;
+    });
 
     useEffect(() => {
         fetchClientsSummary();
@@ -46,17 +116,48 @@ const ExitPasses = () => {
     };
 
     const handleUpdateStatus = async (id, status) => {
-        const confirmMsg = status === 'returned'
-            ? '¿Estás seguro de marcar como DEVOLUCIÓN? Las piezas regresarán al inventario disponible.'
-            : '¿Estás seguro de marcar como ENTREGADO?';
+        if (status === 'returned') {
+            setReturnPassId(id);
+            setReturnReason('');
+            setShowReturnModal(true);
+            return;
+        }
 
-        if (!window.confirm(confirmMsg)) return;
+        let confirmMsg = '¿Estás seguro de cambiar el estatus?';
+        let confirmTitle = 'Confirmar Cambio';
+        let confirmType = 'primary';
 
+        if (status === 'delivered') {
+            confirmMsg = '¿Estás seguro de marcar como ENTREGADO?';
+            confirmTitle = 'Confirmar Entrega';
+            confirmType = 'success';
+        } else if (status === 'cancelled') {
+            confirmMsg = '¿Estás seguro de CANCELAR este pase?';
+            confirmTitle = 'Confirmar Cancelación';
+            confirmType = 'danger';
+        }
+
+        setConfirmModal({
+            show: true,
+            title: confirmTitle,
+            message: confirmMsg,
+            type: confirmType,
+            onConfirm: () => {
+                updatePassStatus(id, status);
+                setConfirmModal(prev => ({ ...prev, show: false }));
+            }
+        });
+    };
+
+    const updatePassStatus = async (id, status, reason = null) => {
         try {
+            const body = { status };
+            if (reason) body.return_reason = reason;
+
             const response = await fetch(`${API_URL}/update_exit_pass_status/${id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status })
+                body: JSON.stringify(body)
             });
             const data = await response.json();
             if (data.success) {
@@ -64,12 +165,21 @@ const ExitPasses = () => {
                 fetchClientsSummary();
                 fetchInventory();
             } else {
-                alert('Error al actualizar: ' + data.message);
+                setAlertModal({ show: true, title: 'Error', message: 'Error al actualizar: ' + data.message, type: 'danger' });
             }
         } catch (error) {
             console.error('Error updating status:', error);
-            alert('Error de conexión');
+            setAlertModal({ show: true, title: 'Error', message: 'Error de conexión', type: 'danger' });
         }
+    };
+
+    const handleConfirmReturn = () => {
+        if (!returnReason.trim()) {
+            setAlertModal({ show: true, title: 'Error', message: 'Debes ingresar un motivo para la devolución.', type: 'warning' });
+            return;
+        }
+        updatePassStatus(returnPassId, 'returned', returnReason);
+        setShowReturnModal(false);
     };
 
     const fetchClientsSummary = async () => {
@@ -86,7 +196,8 @@ const ExitPasses = () => {
 
     const fetchInventory = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_inventory?status=in_stock`);
+            // No filtrar por status, obtener todo de pedidos con quantity_delivered
+            const response = await fetch(`${API_URL}/get_inventory`);
             const data = await response.json();
             setInventory(data);
         } catch (error) {
@@ -99,7 +210,10 @@ const ExitPasses = () => {
     const openCreateModal = (client) => {
         setSelectedClient(client);
         setDeliveryAddress(client.shipping_address_1 || client.shipping_address_2 || '');
+        setShippingMethod('');
+        setShippingType('');
         setNotes('');
+        setInternalReference('');
         setSelectedItems([]);
         setShowCreateModal(true);
     };
@@ -112,16 +226,26 @@ const ExitPasses = () => {
 
     // --- Form Logic ---
 
-    // Filtered inventory for the selected client
-    const availableInventory = inventory.filter(item =>
-        selectedClient && String(item.client_id) === String(selectedClient.client_id)
-    );
+    // Filtered inventory for the selected client - only items with available pieces
+    const availableInventory = inventory.filter(item => {
+        if (!selectedClient || String(item.client_id) !== String(selectedClient.client_id)) {
+            return false;
+        }
+        // Calcular piezas disponibles
+        const quantityDelivered = parseInt(item.quantity_delivered) || 0;
+        const availablePieces = parseInt(item.quantity) - quantityDelivered;
+        return availablePieces > 0;
+    });
 
     const addItem = (inventoryItem) => {
         if (selectedItems.find(item => item.inventory_id === inventoryItem.id)) {
-            alert('Este item ya está agregado');
+            setAlertModal({ show: true, title: 'Aviso', message: 'Este item ya está agregado', type: 'warning' });
             return;
         }
+
+        // Calcular cantidad disponible real
+        const quantityDelivered = parseInt(inventoryItem.quantity_delivered) || 0;
+        const availableQuantity = parseInt(inventoryItem.quantity) - quantityDelivered;
 
         setSelectedItems([...selectedItems, {
             inventory_id: inventoryItem.id,
@@ -130,7 +254,7 @@ const ExitPasses = () => {
             brand: inventoryItem.brand,
             order_number: inventoryItem.order_number,
             quantity_sent: 1,
-            available_quantity: inventoryItem.quantity,
+            available_quantity: availableQuantity,
             notes: ''
         }]);
     };
@@ -140,11 +264,16 @@ const ExitPasses = () => {
     };
 
     const updateItemQuantity = (inventoryId, quantity) => {
-        setSelectedItems(selectedItems.map(item =>
-            item.inventory_id === inventoryId
-                ? { ...item, quantity_sent: parseInt(quantity) || 1 }
-                : item
-        ));
+        const numQuantity = parseInt(quantity) || 1;
+        setSelectedItems(selectedItems.map(item => {
+            if (item.inventory_id === inventoryId) {
+                // Validar que no exceda la cantidad disponible
+                const maxQuantity = item.available_quantity || 0;
+                const finalQuantity = Math.min(Math.max(1, numQuantity), maxQuantity);
+                return { ...item, quantity_sent: finalQuantity };
+            }
+            return item;
+        }));
     };
 
     const updateItemNotes = (inventoryId, notes) => {
@@ -159,7 +288,29 @@ const ExitPasses = () => {
         e.preventDefault();
 
         if (selectedItems.length === 0) {
-            alert('Agrega al menos un item');
+            setAlertModal({ show: true, title: 'Aviso', message: 'Agrega al menos un item', type: 'warning' });
+            return;
+        }
+
+        if (!shippingMethod) {
+            setAlertModal({ show: true, title: 'Aviso', message: 'Selecciona una paquetería', type: 'warning' });
+            return;
+        }
+
+        if (!shippingType) {
+            setAlertModal({ show: true, title: 'Aviso', message: 'Selecciona una forma de envío', type: 'warning' });
+            return;
+        }
+
+        // Validar que las cantidades no excedan las disponibles
+        const invalidItems = selectedItems.filter(item => {
+            const quantitySent = parseInt(item.quantity_sent) || 0;
+            const availableQuantity = item.available_quantity || 0;
+            return quantitySent > availableQuantity || quantitySent <= 0;
+        });
+
+        if (invalidItems.length > 0) {
+            setAlertModal({ show: true, title: 'Error', message: 'Las cantidades de algunos items exceden las pendientes. Por favor, verifica las cantidades.', type: 'danger' });
             return;
         }
 
@@ -171,7 +322,10 @@ const ExitPasses = () => {
                 client_name: selectedClient.client_name,
                 client_company: selectedClient.client_company,
                 delivery_address: deliveryAddress,
+                shipping_method: shippingMethod,
+                shipping_type: shippingType,
                 notes,
+                internal_reference: internalReference,
                 items: selectedItems
             };
 
@@ -192,11 +346,11 @@ const ExitPasses = () => {
                 fetchPasses();
                 fetchInventory();
             } else {
-                alert('Error: ' + result.message);
+                setAlertModal({ show: true, title: 'Error', message: 'Error: ' + result.message, type: 'danger' });
             }
         } catch (error) {
             console.error('Error creating exit pass:', error);
-            alert('Error al crear pase de salida');
+            setAlertModal({ show: true, title: 'Error', message: 'Error al crear pase de salida', type: 'danger' });
         } finally {
             setFormLoading(false);
         }
@@ -207,17 +361,44 @@ const ExitPasses = () => {
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <div>
                     <h1 className="h3 mb-0 text-gray-800">📤 Pases de Salida</h1>
-                    <p className="text-muted">Gestiona los envíos de inventario a clientes</p>
+                    <p className="text-muted">Gestiona los envíos de pedidos a clientes</p>
                 </div>
             </div>
 
             {/* Resumen por Cliente */}
             <div className="card shadow mb-4">
-                <div className="card-header py-3">
-                    <h6 className="m-0 font-weight-bold text-primary">
+                <div className="card-header py-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <h6 className="m-0 font-weight-bold text-primary mb-0 d-flex align-items-center">
                         <Package size={20} className="me-2" />
-                        Inventario por Cliente
+                        Pedidos por Cliente
                     </h6>
+                    <div className="d-flex flex-column flex-sm-row align-items-sm-center gap-3">
+                        <div className="input-group input-group-sm bg-white border rounded" style={{ minWidth: '220px' }}>
+                            <span className="input-group-text bg-transparent border-0 pe-1 text-muted">
+                                <Search size={14} />
+                            </span>
+                            <input
+                                type="text"
+                                className="form-control border-0 shadow-none"
+                                placeholder="Buscar cliente o empresa..."
+                                value={clientSearch}
+                                onChange={(e) => setClientSearch(e.target.value)}
+                            />
+                        </div>
+                        <div className="form-check form-switch mb-0">
+                            <input
+                                className="form-check-input"
+                                type="checkbox"
+                                id="togglePending"
+                                checked={showPendingOnly}
+                                onChange={(e) => setShowPendingOnly(e.target.checked)}
+                                style={{ cursor: 'pointer' }}
+                            />
+                            <label className="form-check-label text-muted small ms-1" htmlFor="togglePending" style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                Mostrar solo pendientes
+                            </label>
+                        </div>
+                    </div>
                 </div>
                 <div className="card-body">
                     <div className="table-responsive">
@@ -231,8 +412,8 @@ const ExitPasses = () => {
                                     <th className="text-center">Pzas Sol.</th>
                                     <th className="text-center">Partidas Ent.</th>
                                     <th className="text-center">Pzas Ent.</th>
-                                    <th className="text-center">Partidas Disp.</th>
-                                    <th className="text-center">Pzas Disp.</th>
+                                    <th className="text-center">Partidas Pend.</th>
+                                    <th className="text-center">Pzas Pend.</th>
                                     <th className="text-center">Acciones</th>
                                 </tr>
                             </thead>
@@ -245,14 +426,14 @@ const ExitPasses = () => {
                                             </div>
                                         </td>
                                     </tr>
-                                ) : clientsSummary.length === 0 ? (
+                                ) : filteredClientsSummary.length === 0 ? (
                                     <tr>
-                                        <td colSpan="7" className="text-center py-4 text-muted">
-                                            No hay inventario registrado para ningún cliente
+                                        <td colSpan="10" className="text-center py-4 text-muted">
+                                            No hay pedidos registrados para ningún cliente
                                         </td>
                                     </tr>
                                 ) : (
-                                    clientsSummary.map((client) => (
+                                    filteredClientsSummary.map((client) => (
                                         <tr key={client.client_id}>
                                             <td className="fw-bold">{client.client_name}</td>
                                             <td className="text-muted">{client.client_company || '-'}</td>
@@ -297,7 +478,7 @@ const ExitPasses = () => {
                                                     className="btn btn-sm btn-primary"
                                                     onClick={() => openCreateModal(client)}
                                                     disabled={client.available_items === 0}
-                                                    title={client.available_items === 0 ? 'No hay items disponibles' : 'Crear pase de salida'}
+                                                    title={client.available_items === 0 ? 'No hay items pendientes' : 'Crear pase de salida'}
                                                 >
                                                     <Truck size={16} className="me-1" />
                                                     Crear Pase
@@ -310,89 +491,41 @@ const ExitPasses = () => {
                         </table>
                     </div>
 
-                    {clientsSummary.length > 0 && (
+                    {filteredClientsSummary.length > 0 && (
                         <div className="mt-3">
                             <div className="row">
-                                <div className="col-md-3">
-                                    <div className="card border-left-primary">
-                                        <div className="card-body py-2">
+                                <div className="col-xl-4 col-md-6 mb-3">
+                                    <div className="card border-left-primary h-100">
+                                        <div className="card-body py-3">
                                             <div className="text-xs font-weight-bold text-primary text-uppercase mb-1">
                                                 Total Clientes
                                             </div>
                                             <div className="h5 mb-0 font-weight-bold text-gray-800">
-                                                {clientsSummary.length}
+                                                {filteredClientsSummary.length}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                                <div className="col-md-2">
-                                    <div className="card border-left-primary">
-                                        <div className="card-body py-2">
-                                            <div className="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                                Partidas Sol.
-                                            </div>
-                                            <div className="h5 mb-0 font-weight-bold text-gray-800">
-                                                {clientsSummary.reduce((sum, c) => sum + parseInt(c.total_items), 0)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="col-md-2">
-                                    <div className="card border-left-info">
-                                        <div className="card-body py-2">
-                                            <div className="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                                Total Pzas Sol.
-                                            </div>
-                                            <div className="h5 mb-0 font-weight-bold text-gray-800">
-                                                {clientsSummary.reduce((sum, c) => sum + parseFloat(c.total_pieces || 0), 0)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="col-md-2">
-                                    <div className="card border-left-success">
-                                        <div className="card-body py-2">
-                                            <div className="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                                Partidas Ent.
-                                            </div>
-                                            <div className="h5 mb-0 font-weight-bold text-gray-800">
-                                                {clientsSummary.reduce((sum, c) => sum + parseInt(c.delivered_items), 0)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="col-md-2">
-                                    <div className="card border-left-success">
-                                        <div className="card-body py-2">
-                                            <div className="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                                Total Pzas Ent.
-                                            </div>
-                                            <div className="h5 mb-0 font-weight-bold text-gray-800">
-                                                {clientsSummary.reduce((sum, c) => sum + parseFloat(c.delivered_pieces || 0), 0)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="col-md-2">
-                                    <div className="card border-left-warning">
-                                        <div className="card-body py-2">
+                                <div className="col-xl-4 col-md-6 mb-3">
+                                    <div className="card border-left-warning h-100">
+                                        <div className="card-body py-3">
                                             <div className="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                                Partidas Disp.
+                                                Partidas Pend.
                                             </div>
                                             <div className="h5 mb-0 font-weight-bold text-gray-800">
-                                                {clientsSummary.reduce((sum, c) => sum + parseInt(c.available_items), 0)}
+                                                {filteredClientsSummary.reduce((sum, c) => sum + parseInt(c.available_items), 0)}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                                <div className="col-md-2">
-                                    <div className="card border-left-warning">
-                                        <div className="card-body py-2">
+                                <div className="col-xl-4 col-md-6 mb-3">
+                                    <div className="card border-left-warning h-100">
+                                        <div className="card-body py-3">
                                             <div className="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                                Total Pzas Disp.
+                                                Total Pzas Pend.
                                             </div>
                                             <div className="h5 mb-0 font-weight-bold text-gray-800">
-                                                {clientsSummary.reduce((sum, c) => sum + parseFloat(c.available_pieces || 0), 0)}
+                                                {filteredClientsSummary.reduce((sum, c) => sum + parseFloat(c.available_pieces || 0), 0)}
                                             </div>
                                         </div>
                                     </div>
@@ -405,10 +538,10 @@ const ExitPasses = () => {
 
             {/* Lista de Pases de Salida Recientes */}
             <div className="card shadow mb-4">
-                <div className="card-header py-3">
-                    <h6 className="m-0 font-weight-bold text-primary">
+                <div className="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 className="m-0 font-weight-bold text-primary mb-0">
                         <Truck size={20} className="me-2" />
-                        Pases de Salida Recientes
+                        Entregas Recientes
                     </h6>
                 </div>
                 <div className="card-body">
@@ -422,20 +555,82 @@ const ExitPasses = () => {
                                     <th>Partidas</th>
                                     <th>Piezas</th>
                                     <th>Estado</th>
-                                    <th>Creado por</th>
+                                    <th>Ref. Interna</th>
                                     <th>Fecha</th>
                                     <th>Acciones</th>
                                 </tr>
+                                <tr>
+                                    <th className="px-2 pb-2">
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            placeholder="Filtrar..."
+                                            value={filters.pass_number}
+                                            onChange={(e) => handleFilterChange('pass_number', e.target.value)}
+                                        />
+                                    </th>
+                                    <th className="px-2 pb-2">
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            placeholder="Cliente..."
+                                            value={filters.client_name}
+                                            onChange={(e) => handleFilterChange('client_name', e.target.value)}
+                                        />
+                                    </th>
+                                    <th className="px-2 pb-2">
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            placeholder="Empresa..."
+                                            value={filters.client_company}
+                                            onChange={(e) => handleFilterChange('client_company', e.target.value)}
+                                        />
+                                    </th>
+                                    <th className="px-2 pb-2"></th>
+                                    <th className="px-2 pb-2"></th>
+                                    <th className="px-2 pb-2">
+                                        <select
+                                            className="form-select form-select-sm"
+                                            value={filters.status}
+                                            onChange={(e) => handleFilterChange('status', e.target.value)}
+                                        >
+                                            <option value="all">Todos</option>
+                                            <option value="pending">Pendiente</option>
+                                            <option value="delivered">Entregado</option>
+                                            <option value="returned">Devolución</option>
+                                            <option value="cancelled">Cancelado</option>
+                                        </select>
+                                    </th>
+                                    <th className="px-2 pb-2">
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            placeholder="Referencia..."
+                                            value={filters.internal_reference}
+                                            onChange={(e) => handleFilterChange('internal_reference', e.target.value)}
+                                        />
+                                    </th>
+                                    <th className="px-2 pb-2">
+                                        <input
+                                            type="date"
+                                            className="form-control form-control-sm"
+                                            value={filters.date}
+                                            onChange={(e) => handleFilterChange('date', e.target.value)}
+                                        />
+                                    </th>
+                                    <th className="px-2 pb-2"></th>
+                                </tr>
                             </thead>
                             <tbody>
-                                {passes.length === 0 ? (
+                                {filteredPasses.length === 0 ? (
                                     <tr>
-                                        <td colSpan="8" className="text-center py-4 text-muted">
-                                            No hay pases de salida registrados
+                                        <td colSpan="9" className="text-center py-4 text-muted">
+                                            No hay pases de salida para el filtro seleccionado
                                         </td>
                                     </tr>
                                 ) : (
-                                    passes.map((pass) => (
+                                    filteredPasses.map((pass) => (
                                         <tr key={pass.id}>
                                             <td className="fw-bold text-primary">{pass.pass_number}</td>
                                             <td>{pass.client_name}</td>
@@ -452,14 +647,20 @@ const ExitPasses = () => {
                                                     value={pass.status}
                                                     onChange={(e) => handleUpdateStatus(pass.id, e.target.value)}
                                                     style={{ minWidth: '120px', cursor: 'pointer' }}
+                                                    disabled={pass.status === 'returned'}
                                                 >
                                                     <option value="pending" className="bg-white text-dark">Pendiente</option>
                                                     <option value="delivered" className="bg-white text-dark">Entregado</option>
                                                     <option value="returned" className="bg-white text-dark">Devolución</option>
                                                     <option value="cancelled" className="bg-white text-dark">Cancelado</option>
                                                 </select>
+                                                {pass.status === 'returned' && pass.return_reason && (
+                                                    <small className="d-block text-muted mt-1" style={{ fontSize: '0.7em', lineHeight: '1.2' }}>
+                                                        Motivo: {pass.return_reason}
+                                                    </small>
+                                                )}
                                             </td>
-                                            <td className="text-muted small">{pass.created_by_name || '-'}</td>
+                                            <td className="text-muted small">{pass.internal_reference || '-'}</td>
                                             <td className="text-muted small">
                                                 {new Date(pass.created_at).toLocaleDateString('es-MX')}
                                             </td>
@@ -531,23 +732,74 @@ const ExitPasses = () => {
                                             />
                                         </div>
                                         <div className="col-md-6">
-                                            <label className="form-label">Notas Generales</label>
-                                            <input
-                                                type="text"
-                                                className="form-control"
-                                                value={notes}
-                                                onChange={(e) => setNotes(e.target.value)}
-                                                placeholder="Ej. Entregar en recepción..."
-                                            />
+                                            <div className="mb-3">
+                                                <label className="form-label">Notas Generales</label>
+                                                <input
+                                                    type="text"
+                                                    className="form-control"
+                                                    value={notes}
+                                                    onChange={(e) => setNotes(e.target.value)}
+                                                    placeholder="Ej. Entregar en recepción..."
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="form-label">Referencia Interna</label>
+                                                <input
+                                                    type="text"
+                                                    className="form-control"
+                                                    value={internalReference}
+                                                    onChange={(e) => setInternalReference(e.target.value)}
+                                                    placeholder="REF INTERNA"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="row mb-4">
+                                        <div className="col-md-6">
+                                            <label className="form-label">Paquetería <span className="text-danger">*</span></label>
+                                            <select
+                                                className="form-select"
+                                                value={shippingMethod}
+                                                onChange={(e) => setShippingMethod(e.target.value)}
+                                                required
+                                            >
+                                                <option value="">Selecciona una opción...</option>
+                                                <option value="PAQUETEXPRESS">PAQUETEXPRESS</option>
+                                                <option value="LA QUE VEAN CONVENIENTE">LA QUE VEAN CONVENIENTE</option>
+                                                <option value="FEDEX">FEDEX</option>
+                                                <option value="DHL">DHL</option>
+                                                <option value="ESTAFETA">ESTAFETA</option>
+                                                <option value="TRES GUERRAS">TRES GUERRAS</option>
+                                                <option value="CASTORES">CASTORES</option>
+                                                <option value="ALMEX">ALMEX</option>
+                                                <option value="OTRA">OTRA</option>
+                                                <option value="EL CLIENTE TIENE CONVENIO CON PAQUETERIA">EL CLIENTE TIENE CONVENIO CON PAQUETERIA</option>
+                                            </select>
+                                        </div>
+                                        <div className="col-md-6">
+                                            <label className="form-label">Forma de Envío <span className="text-danger">*</span></label>
+                                            <select
+                                                className="form-select"
+                                                value={shippingType}
+                                                onChange={(e) => setShippingType(e.target.value)}
+                                                required
+                                            >
+                                                <option value="">Selecciona una opción...</option>
+                                                <option value="PAGADO SERVICIO DOMICILIO">PAGADO SERVICIO DOMICILIO</option>
+                                                <option value="PAGADO SERVICIO OCURRE">PAGADO SERVICIO OCURRE</option>
+                                                <option value="X COBRAR A DOMICILIO">X COBRAR A DOMICILIO</option>
+                                                <option value="CARGADO A LA CUENTA DEL # DEL CLIENTE">CARGADO A LA CUENTA DEL # DEL CLIENTE</option>
+                                            </select>
                                         </div>
                                     </div>
 
                                     <div className="row">
-                                        {/* COLUMNA IZQUIERDA: Inventario Disponible */}
+                                        {/* COLUMNA IZQUIERDA: Pedidos Disponible */}
                                         <div className="col-md-6 border-end">
                                             <h6 className="text-success fw-bold mb-3">
                                                 <Package size={18} className="me-2" />
-                                                Inventario Disponible
+                                                Pedidos Pendientes
                                             </h6>
                                             <div className="table-responsive" style={{ maxHeight: '400px', overflowY: 'auto' }}>
                                                 <table className="table table-hover table-sm">
@@ -555,13 +807,13 @@ const ExitPasses = () => {
                                                         <tr>
                                                             <th>Descripción</th>
                                                             <th>Orden</th>
-                                                            <th>Disp.</th>
+                                                            <th>Pend.</th>
                                                             <th></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
                                                         {availableInventory.length === 0 ? (
-                                                            <tr><td colSpan="4" className="text-muted text-center">No hay items disponibles</td></tr>
+                                                            <tr><td colSpan="4" className="text-muted text-center">No hay items pendientes</td></tr>
                                                         ) : (
                                                             availableInventory.map(item => (
                                                                 <tr key={item.id}>
@@ -570,7 +822,17 @@ const ExitPasses = () => {
                                                                         <small className="text-muted">{item.part_number} | {item.brand}</small>
                                                                     </td>
                                                                     <td><span className="badge bg-info">{item.order_number}</span></td>
-                                                                    <td className="text-center">{item.quantity}</td>
+                                                                    <td className="text-center">
+                                                                        {(() => {
+                                                                            const quantityDelivered = parseInt(item.quantity_delivered) || 0;
+                                                                            const availableQuantity = parseInt(item.quantity) - quantityDelivered;
+                                                                            return (
+                                                                                <span className={`fw-bold ${availableQuantity > 0 ? 'text-success' : 'text-danger'}`}>
+                                                                                    {availableQuantity}
+                                                                                </span>
+                                                                            );
+                                                                        })()}
+                                                                    </td>
                                                                     <td className="text-end">
                                                                         <button
                                                                             type="button"
@@ -597,7 +859,7 @@ const ExitPasses = () => {
                                             </h6>
                                             {selectedItems.length === 0 ? (
                                                 <div className="alert alert-light text-center border">
-                                                    Selecciona items del inventario para enviarlos
+                                                    Selecciona items de Pedidos para enviarlos
                                                 </div>
                                             ) : (
                                                 <div className="table-responsive" style={{ maxHeight: '400px', overflowY: 'auto' }}>
@@ -667,6 +929,93 @@ const ExitPasses = () => {
                 </div>
             )}
 
+            {/* MODAL DE DEVOLUCIÓN */}
+            {showReturnModal && (
+                <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+                    <div className="modal-dialog modal-dialog-centered">
+                        <div className="modal-content">
+                            <div className="modal-header bg-warning text-dark">
+                                <h5 className="modal-title">
+                                    <TrendingUp size={20} className="me-2" />
+                                    Confirmar Devolución
+                                </h5>
+                                <button type="button" className="btn-close" onClick={() => setShowReturnModal(false)}></button>
+                            </div>
+                            <div className="modal-body p-4">
+                                <div className="alert alert-warning">
+                                    <strong><span role="img" aria-label="warning">⚠️</span> Advertencia:</strong> Las piezas regresarán a pedidos pendientes y <u>NO PODRÁS</u> cambiar el estatus nuevamente.
+                                </div>
+                                <div className="mb-3">
+                                    <label className="form-label fw-bold">Motivo de la devolución:</label>
+                                    <textarea
+                                        className="form-control"
+                                        rows="3"
+                                        value={returnReason}
+                                        onChange={(e) => setReturnReason(e.target.value)}
+                                        placeholder="Describe por qué se devuelven las piezas..."
+                                    ></textarea>
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button type="button" className="btn btn-secondary" onClick={() => setShowReturnModal(false)}>
+                                    Cancelar
+                                </button>
+                                <button type="button" className="btn btn-primary" onClick={handleConfirmReturn}>
+                                    Confirmar Devolución
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL GENÉRICO DE AVISO/ALERTA */}
+            {alertModal.show && (
+                <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1060 }} tabIndex="-1">
+                    <div className="modal-dialog modal-dialog-centered modal-sm">
+                        <div className="modal-content">
+                            <div className={`modal-header bg-${alertModal.type} text-white`}>
+                                <h5 className="modal-title h6">{alertModal.title}</h5>
+                                <button type="button" className="btn-close btn-close-white" onClick={() => setAlertModal({ ...alertModal, show: false })}></button>
+                            </div>
+                            <div className="modal-body">
+                                <p className="mb-0">{alertModal.message}</p>
+                            </div>
+                            <div className="modal-footer p-2">
+                                <button type="button" className={`btn btn-sm btn-${alertModal.type}`} onClick={() => setAlertModal({ ...alertModal, show: false })}>
+                                    Entendido
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL GENÉRICO DE CONFIRMACIÓN */}
+            {confirmModal.show && (
+                <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1060 }} tabIndex="-1">
+                    <div className="modal-dialog modal-dialog-centered">
+                        <div className="modal-content">
+                            <div className={`modal-header bg-${confirmModal.type} text-white`}>
+                                <h5 className="modal-title">{confirmModal.title}</h5>
+                                <button type="button" className="btn-close btn-close-white" onClick={() => setConfirmModal({ ...confirmModal, show: false })}></button>
+                            </div>
+                            <div className="modal-body">
+                                <p className="mb-0 lead fs-6">{confirmModal.message}</p>
+                            </div>
+                            <div className="modal-footer">
+                                <button type="button" className="btn btn-secondary" onClick={() => setConfirmModal({ ...confirmModal, show: false })}>
+                                    Cancelar
+                                </button>
+                                <button type="button" className={`btn btn-${confirmModal.type}`} onClick={confirmModal.onConfirm}>
+                                    Confirmar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* MODAL DE ÉXITO */}
             {showSuccessModal && createdPass && (
                 <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
@@ -700,7 +1049,7 @@ const ExitPasses = () => {
                                 </div>
 
                                 <p className="text-muted">
-                                    Los items seleccionados han sido marcados como <strong>Enviados</strong> y descontados del inventario disponible.
+                                    Los items seleccionados han sido marcados como <strong>Enviados</strong> y descontados de los pedidos pendientes.
                                 </p>
                             </div>
                             <div className="modal-footer justify-content-center gap-2">

@@ -78,28 +78,10 @@ class Pdf_generator extends CI_Controller {
         $items = [];
         $subtotal = 0;
         
-        $construction_items = [
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            ['desc' => 'Excavadora Caterpillar 320D', 'part' => 'CAT-320D-001', 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'],
-            
-            
-          
-        ];
+        $construction_items = [];
+        for ($i = 1; $i <= 15; $i++) {
+            $construction_items[] = ['desc' => 'Articulo de Prueba ' . $i, 'part' => 'ART-00' . $i, 'qty' => 1, 'price' => 25000.00, 'time' => '4 semanas'];
+        }
         
         foreach ($construction_items as $index => $item) {
             $item_total = $item['qty'] * $item['price'];

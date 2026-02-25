@@ -21,10 +21,11 @@ class Client_model extends CI_Model {
 
     // Obtener clientes por vendedor
     public function get_clients_by_user($user_id) {
-        $this->db->select('id, nombre, empresa, contacto, email, origen, observaciones, shipping_address_1, shipping_address_2, preferred_shipping_address, status, credit_authorized, credit_amount, credit_authorized_by, credit_authorized_at, created_at, updated_at');
-        $this->db->from('clients');
-        $this->db->where('user_id', $user_id);
-        $this->db->order_by('created_at', 'DESC');
+        $this->db->select('c.id, c.nombre, c.empresa, c.contacto, c.email, c.origen, c.observaciones, c.shipping_address_1, c.shipping_address_2, c.preferred_shipping_address, c.status, c.credit_authorized, c.credit_amount, c.credit_authorized_by, c.credit_authorized_at, c.created_at, c.updated_at, u.username as vendedor');
+        $this->db->from('clients c');
+        $this->db->join('users u', 'c.user_id = u.id', 'left');
+        $this->db->where('c.user_id', $user_id);
+        $this->db->order_by('c.created_at', 'DESC');
         $query = $this->db->get();
         return $query->result();
     }
@@ -152,7 +153,7 @@ class Client_model extends CI_Model {
             'inactive' => $this->db->where('status', 'inactive')->count_all_results('clients'),
             'with_company' => $this->db->where('empresa IS NOT NULL')->where('empresa !=', '')->count_all_results('clients'),
             'with_email' => $this->db->where('email IS NOT NULL')->where('email !=', '')->count_all_results('clients'),
-            'whatsapp' => $this->db->where('origen', 'WhatsApp')->count_all_results('clients')
+            'whatsapp' => $this->db->where('origen', 'whats app')->count_all_results('clients')
         ];
         
         return $stats;

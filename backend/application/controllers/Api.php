@@ -14,9 +14,14 @@ class Api extends CI_Controller {
         
         // CORS Headers - Allow specific origin when using credentials
         $origin = isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '';
-        $allowed_origins = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:5174'];
+        $allowed_origins = [
+            'http://localhost:5173', 
+            'http://localhost:3000', 
+            'http://localhost:5174',
+            'https://repase.mx'
+        ];
         
-        if (in_array($origin, $allowed_origins)) {
+        if (in_array($origin, $allowed_origins) || (!empty($origin) && preg_match('/^https?:\/\/([a-z0-9-]+\.)*repase\.mx$/i', $origin))) {
             header('Access-Control-Allow-Origin: ' . $origin);
             header('Access-Control-Allow-Credentials: true');
         }
@@ -174,6 +179,16 @@ class Api extends CI_Controller {
     }
 
     public function delete_supplier($id) {
+        // Verificar rol
+        $user_role = $this->session->userdata('role');
+        if ($user_role === 'vendedor') {
+            $this->output
+                ->set_status_header(403)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['error' => 'No tienes permisos para eliminar proveedores']));
+            return;
+        }
+
         if ($this->Supplier_model->delete_supplier($id)) {
             $this->output
                 ->set_content_type('application/json')
@@ -317,14 +332,35 @@ class Api extends CI_Controller {
     // --- CLIENTS ROUTES ---
 
     public function get_clients() {
-        $clients = $this->Client_model->get_all_clients();
+        // Obtener información del usuario logueado
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+        
+        // Si es vendedor, solo ver sus propios clientes
+        if ($user_role === 'vendedor') {
+            $clients = $this->Client_model->get_clients_by_user($user_id);
+        } else {
+            // Admin y supervisor ven todos los clientes
+            $clients = $this->Client_model->get_all_clients();
+        }
+        
         $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode($clients));
     }
 
     public function get_client($id) {
-        $client = $this->Client_model->get_client_by_id($id);
+        // Obtener información del usuario logueado
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+        
+        // Si es vendedor, verificar que el cliente le pertenece
+        if ($user_role === 'vendedor') {
+            $client = $this->Client_model->get_client_by_id($id, $user_id);
+        } else {
+            // Admin y supervisor pueden ver cualquier cliente
+            $client = $this->Client_model->get_client_by_id($id);
+        }
         
         if ($client) {
             $this->output
@@ -334,7 +370,7 @@ class Api extends CI_Controller {
             $this->output
                 ->set_status_header(404)
                 ->set_content_type('application/json')
-                ->set_output(json_encode(['error' => 'Cliente no encontrado']));
+                ->set_output(json_encode(['error' => 'Cliente no encontrado o sin permisos']));
         }
     }
 
@@ -373,12 +409,27 @@ class Api extends CI_Controller {
             return;
         }
 
+        // Validar que el email sea único si se proporciona
+        if (!empty($data['email'])) {
+            if ($this->Client_model->email_exists($data['email'])) {
+                $this->output
+                    ->set_status_header(400)
+                    ->set_content_type('application/json')
+                    ->set_output(json_encode(['success' => false, 'message' => 'El email ya está registrado en el sistema']));
+                return;
+            }
+        }
+
+        // Obtener información del usuario logueado
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+
         $client_data = [
             'nombre' => $data['nombre'],
             'empresa' => $data['empresa'] ?? '',
             'contacto' => $data['contacto'] ?? '',
             'email' => $data['email'] ?? '',
-            'origen' => $data['origen'] ?? 'Web',
+            'origen' => $data['origen'] ?? 'whats app',
             'observaciones' => $data['observaciones'] ?? '',
             'shipping_address_1' => $data['shipping_address_1'] ?? '',
             'shipping_address_2' => $data['shipping_address_2'] ?? '',
@@ -387,8 +438,17 @@ class Api extends CI_Controller {
             'credit_amount' => isset($data['credit_amount']) ? $data['credit_amount'] : 0.00
         ];
         
-        // Use assigned_vendedor if present, otherwise default to 1
-        $client_data['user_id'] = isset($data['assigned_vendedor']) && !empty($data['assigned_vendedor']) ? $data['assigned_vendedor'] : 1;
+        // Asignación de vendedor:
+        // - Si es vendedor: se asigna automáticamente a sí mismo
+        // - Si es admin/supervisor: puede asignar a otro vendedor o a sí mismo
+        if ($user_role === 'vendedor') {
+            $client_data['user_id'] = $user_id;
+        } else {
+            // Admin/supervisor pueden asignar a cualquier vendedor
+            $client_data['user_id'] = isset($data['assigned_vendedor']) && !empty($data['assigned_vendedor']) 
+                ? $data['assigned_vendedor'] 
+                : $user_id;
+        }
 
 
         if ($this->Client_model->create_client($client_data)) {
@@ -415,6 +475,10 @@ class Api extends CI_Controller {
             return;
         }
 
+        // Obtener información del usuario logueado
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+
         if (empty($data['nombre'])) {
             $this->output
                 ->set_status_header(400)
@@ -423,12 +487,22 @@ class Api extends CI_Controller {
             return;
         }
 
+        // Validar que el email sea único si se proporciona
+        if (!empty($data['email'])) {
+            if ($this->Client_model->email_exists($data['email'], $id)) {
+                $this->output
+                    ->set_status_header(400)
+                    ->set_content_type('application/json')
+                    ->set_output(json_encode(['success' => false, 'message' => 'El email ya está registrado en otro cliente']));
+                return;
+            }
+        }
+
         $client_data = [
-            'nombre' => $data['nombre'],
             'empresa' => $data['empresa'] ?? '',
+            'rfc' => $data['rfc'] ?? '',
             'contacto' => $data['contacto'] ?? '',
-            'email' => $data['email'] ?? '',
-            'origen' => $data['origen'] ?? 'Web',
+            'origen' => $data['origen'] ?? 'whats app',
             'observaciones' => $data['observaciones'] ?? '',
             'shipping_address_1' => $data['shipping_address_1'] ?? '',
             'shipping_address_2' => $data['shipping_address_2'] ?? '',
@@ -437,12 +511,24 @@ class Api extends CI_Controller {
             'credit_authorized' => isset($data['credit_authorized']) ? $data['credit_authorized'] : 0,
             'credit_amount' => isset($data['credit_amount']) ? $data['credit_amount'] : 0.00
         ];
+
+        // Solo admin/supervisor pueden editar nombre y email una vez guardado
+        if ($user_role === 'admin' || $user_role === 'supervisor') {
+            if (isset($data['nombre'])) $client_data['nombre'] = $data['nombre'];
+            if (isset($data['email'])) $client_data['email'] = $data['email'];
+        }
         
-        if (isset($data['assigned_vendedor']) && !empty($data['assigned_vendedor'])) {
-            $client_data['user_id'] = $data['assigned_vendedor'];
+        // Solo admin/supervisor pueden reasignar clientes
+        if ($user_role !== 'vendedor') {
+            if (isset($data['assigned_vendedor']) && !empty($data['assigned_vendedor'])) {
+                $client_data['user_id'] = $data['assigned_vendedor'];
+            }
         }
 
-        if ($this->Client_model->update_client($id, $client_data)) {
+        // Si es vendedor, verificar que el cliente le pertenece
+        $update_user_id = ($user_role === 'vendedor') ? $user_id : null;
+
+        if ($this->Client_model->update_client($id, $client_data, $update_user_id)) {
             $this->output
                 ->set_content_type('application/json')
                 ->set_output(json_encode(['success' => true, 'message' => 'Cliente actualizado']));
@@ -450,12 +536,27 @@ class Api extends CI_Controller {
             $this->output
                 ->set_status_header(500)
                 ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'Error al actualizar']));
+                ->set_output(json_encode(['success' => false, 'message' => 'Error al actualizar o sin permisos']));
         }
     }
 
     public function delete_client($id) {
-        if ($this->Client_model->delete_client($id)) {
+        // Obtener información del usuario logueado
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+        
+        // Los vendedores no pueden eliminar clientes
+        if ($user_role === 'vendedor') {
+            $this->output
+                ->set_status_header(403)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['error' => 'No tienes permisos para eliminar clientes']));
+            return;
+        }
+        
+        $delete_user_id = null;
+        
+        if ($this->Client_model->delete_client($id, $delete_user_id)) {
             $this->output
                 ->set_content_type('application/json')
                 ->set_output(json_encode(['success' => true, 'message' => 'Cliente eliminado']));
@@ -463,14 +564,17 @@ class Api extends CI_Controller {
             $this->output
                 ->set_status_header(500)
                 ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'Error al eliminar']));
+                ->set_output(json_encode(['success' => false, 'message' => 'Error al eliminar o sin permisos']));
         }
     }
 
     // --- QUOTATION ROUTES ---
 
     public function get_quotations() {
-        $quotations = $this->Quotation_model->get_all_quotations();
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+        
+        $quotations = $this->Quotation_model->get_all_quotations($user_id, $user_role);
         $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode($quotations));
@@ -537,7 +641,7 @@ class Api extends CI_Controller {
             'brand' => $data['brand'] ?? '',
             'notes' => $data['notes'] ?? '',
             'status' => 'draft',
-            'created_by' => isset($data['user_id']) ? $data['user_id'] : 1, // Default user
+            'created_by' => $this->session->userdata('user_id') ?? 1, // Usuario de la sesión actual
             'items' => $data['items'] ?? [],
             'tax_rate' => $data['tax_rate'] ?? 0.16,
             'discount_rate' => $data['discount_rate'] ?? 0
@@ -878,6 +982,38 @@ class Api extends CI_Controller {
             ->set_output(json_encode(['success' => true, 'message' => 'Sesión cerrada exitosamente']));
     }
 
+    public function check_session() {
+        // Verificar si hay una sesión activa
+        $logged_in = $this->session->userdata('logged_in');
+        $user_id = $this->session->userdata('user_id');
+
+        if ($logged_in && $user_id) {
+            // Sesión activa, retornar datos del usuario
+            $user = [
+                'id' => $this->session->userdata('user_id'),
+                'username' => $this->session->userdata('username'),
+                'full_name' => $this->session->userdata('full_name'),
+                'role' => $this->session->userdata('role')
+            ];
+
+            $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode([
+                    'success' => true,
+                    'user' => $user
+                ]));
+        } else {
+            // No hay sesión activa
+            $this->output
+                ->set_status_header(401)
+                ->set_content_type('application/json')
+                ->set_output(json_encode([
+                    'success' => false,
+                    'message' => 'No hay sesión activa'
+                ]));
+        }
+    }
+
     // --- ORDERS API ---
 
     public function get_orders() {
@@ -923,19 +1059,24 @@ class Api extends CI_Controller {
         $supplier_costs = $this->Order_supplier_item_model->get_by_quotation_id($id);
         
         // Crear un mapa de costos por item
-        $cost_map = [];
-        foreach ($supplier_costs as $supplier_cost) {
-            $cost_map[$supplier_cost->quotation_item_id] = $supplier_cost->supplier_cost;
+    $cost_map = [];
+    foreach ($supplier_costs as $supplier_cost) {
+        $cost_map[$supplier_cost->quotation_item_id] = [
+            'cost' => $supplier_cost->supplier_cost,
+            'delivery_time' => isset($supplier_cost->delivery_time) ? $supplier_cost->delivery_time : null
+        ];
+    }
+    
+    // Asignar costo de proveedor a cada item
+    foreach ($items as $item) {
+        if (isset($cost_map[$item->id])) {
+            $item->supplier_cost = $cost_map[$item->id]['cost'];
+            $item->supplier_delivery_time = $cost_map[$item->id]['delivery_time'];
+        } else {
+            $item->supplier_cost = null;
+            $item->supplier_delivery_time = null;
         }
-        
-        // Asignar costo de proveedor a cada item
-        foreach ($items as $item) {
-            if (isset($cost_map[$item->id])) {
-                $item->supplier_cost = $cost_map[$item->id];
-            } else {
-                $item->supplier_cost = null;
-            }
-        }
+    }
         
         // Obtener información del proveedor general si existe
         if ($order->order_supplier_id) {
@@ -987,45 +1128,80 @@ class Api extends CI_Controller {
             'order_supplier_id' => $data['supplier_id'] ?? null,
             'order_currency' => $data['currency'] ?? 'MXN',
             'order_apply_iva' => isset($data['apply_iva']) && $data['apply_iva'] ? 1 : 0,
-            'order_delivery_date' => $data['delivery_date'] ?? null
+            'order_delivery_date' => $data['delivery_date'] ?? null,
+            'sold_to_company' => $data['sold_to_company'] ?? null
         ];
         
         $this->Quotation_model->update_quotation_fields($id, $order_data);
         
         $this->load->model('Order_supplier_item_model');
         
-        // Procesar cada item (solo costo por item)
+        // Procesar cada item (costo y tiempo de entrega)
+        $this->load->model('Inventory_model');
+        
+        $errors = [];
+        
         foreach ($items_data as $item_id => $item_data) {
-            // Solo procesar si tiene costo
-            $supplier_cost = isset($item_data['supplier_cost']) && !empty($item_data['supplier_cost']) ? floatval($item_data['supplier_cost']) : null;
-            
-            if ($supplier_cost === null || $supplier_cost == 0) {
-                // Si no tiene costo, eliminar el registro si existe
-                $existing = $this->Order_supplier_item_model->get_by_quotation_item($item_id);
-                if ($existing) {
-                    $this->Order_supplier_item_model->delete($existing->id);
-                }
-                continue;
+            // Obtener datos
+            // Asegurar que el costo sea un número válido si existe, permitiendo 0
+            $supplier_cost = null;
+            if (isset($item_data['supplier_cost']) && $item_data['supplier_cost'] !== '' && $item_data['supplier_cost'] !== null) {
+                $supplier_cost = floatval($item_data['supplier_cost']);
             }
+            
+            $delivery_time = isset($item_data['supplier_delivery_time']) ? trim($item_data['supplier_delivery_time']) : null;
             
             $cost_data = [
                 'quotation_id' => $id,
                 'quotation_item_id' => $item_id,
-                'supplier_cost' => $supplier_cost
+                'supplier_cost' => $supplier_cost !== null ? $supplier_cost : 0, // Default to 0 if not set but creating/updating
+                'delivery_time' => $delivery_time
             ];
             
-            // Verificar si ya existe registro para este item
+            // Verificar si ya existe registro para este item en order_supplier_items
             $existing = $this->Order_supplier_item_model->get_by_quotation_item($item_id);
             
             if ($existing) {
                 // Actualizar
-                $this->Order_supplier_item_model->update($existing->id, $cost_data);
+                if (!$this->Order_supplier_item_model->update($existing->id, $cost_data)) {
+                    $errors[] = "Error al actualizar item $item_id";
+                }
             } else {
-                // Crear nuevo
-                $this->Order_supplier_item_model->create($cost_data);
+                // Crear nuevo: si hay costo (incluso 0) o tiempo de entrega
+                if ($supplier_cost !== null || !empty($delivery_time)) {
+                    if (!$this->Order_supplier_item_model->create($cost_data)) {
+                        $errors[] = "Error al crear registro para item $item_id";
+                    }
+                }
+            }
+
+            // --- PROPAGACIÓN A INVENTARIO ---
+            // Buscar el item original para obtener descripción y no. parte para match en inventario
+            $q_item = $this->db->get_where('quotation_items', ['id' => $item_id])->row();
+            if ($q_item) {
+                $inv_update_data = [
+                    'supplier_id' => $data['supplier_id'] ?? null
+                ];
+                
+                if ($supplier_cost !== null) $inv_update_data['supplier_cost'] = $supplier_cost;
+                if ($delivery_time !== null) $inv_update_data['delivery_time'] = $delivery_time;
+
+                $this->db->where('quotation_id', $id);
+                $this->db->where('item_description', $q_item->description);
+                if (!empty($q_item->part_number)) {
+                    $this->db->where('part_number', $q_item->part_number);
+                }
+                $this->db->update('inventory', $inv_update_data);
             }
         }
         
+        if (!empty($errors)) {
+            $this->output
+                ->set_status_header(500)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => false, 'message' => 'Errores al guardar items', 'errors' => $errors]));
+            return;
+        }
         
         $this->output
             ->set_content_type('application/json')
@@ -1258,6 +1434,7 @@ class Api extends CI_Controller {
         
         $data = json_decode($this->input->raw_input_stream, true);
         $status = $data['status'] ?? null;
+        $return_reason = $data['return_reason'] ?? null;
         
         if (!$status) {
             $this->output
@@ -1267,15 +1444,19 @@ class Api extends CI_Controller {
             return;
         }
         
-        if ($this->Exit_pass_model->update_status($id, $status)) {
+        try {
+            if ($this->Exit_pass_model->update_status($id, $status, $return_reason)) {
+                $this->output
+                    ->set_content_type('application/json')
+                    ->set_output(json_encode(['success' => true, 'message' => 'Estado actualizado']));
+            } else {
+                throw new Exception('Error al actualizar el estado');
+            }
+        } catch (Exception $e) {
             $this->output
+                ->set_status_header(500) // Or 400 for validation errors, but 500 is ok for now or custom logic
                 ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => true, 'message' => 'Estado actualizado']));
-        } else {
-            $this->output
-                ->set_status_header(500)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'Error al actualizar']));
+                ->set_output(json_encode(['success' => false, 'message' => $e->getMessage()]));
         }
     }
 
@@ -1314,12 +1495,59 @@ class Api extends CI_Controller {
                 COUNT(DISTINCT i.order_number) as total_orders,
                 COUNT(i.id) as total_items,
                 SUM(i.quantity) as total_pieces,
-                SUM(CASE WHEN i.status = 'in_stock' THEN 1 ELSE 0 END) as available_items,
-                SUM(CASE WHEN i.status = 'in_stock' THEN i.quantity ELSE 0 END) as available_pieces,
-                SUM(CASE WHEN i.status = 'sold' THEN 1 ELSE 0 END) as delivered_items,
-                SUM(CASE WHEN i.status = 'sold' THEN i.quantity ELSE 0 END) as delivered_pieces
+                
+                -- Piezas entregadas: suma de quantity_sent de pases delivered usando subconsulta
+                COALESCE((
+                    SELECT SUM(epi.quantity_sent)
+                    FROM exit_pass_items epi
+                    INNER JOIN exit_passes ep ON ep.id = epi.exit_pass_id
+                    INNER JOIN inventory i2 ON i2.id = epi.inventory_id
+                    WHERE i2.client_id = c.id AND ep.status = 'delivered'
+                ), 0) as delivered_pieces,
+                
+                -- Items completamente entregados: donde quantity <= suma de entregas
+                SUM(CASE 
+                    WHEN i.quantity <= COALESCE((
+                        SELECT SUM(epi2.quantity_sent) 
+                        FROM exit_pass_items epi2 
+                        INNER JOIN exit_passes ep2 ON ep2.id = epi2.exit_pass_id 
+                        WHERE epi2.inventory_id = i.id AND ep2.status = 'delivered'
+                    ), 0) 
+                    THEN 1 ELSE 0 
+                END) as delivered_items,
+                
+                -- Piezas enviadas (en cualquier pase excepto cancelled y returned): todas las piezas que están en pases
+                COALESCE((
+                    SELECT SUM(epi.quantity_sent)
+                    FROM exit_pass_items epi
+                    INNER JOIN exit_passes ep ON ep.id = epi.exit_pass_id
+                    INNER JOIN inventory i2 ON i2.id = epi.inventory_id
+                    WHERE i2.client_id = c.id AND ep.status NOT IN ('cancelled', 'returned')
+                ), 0) as sent_pieces,
+                
+                -- Piezas disponibles: total - todas las enviadas (no solo entregadas)
+                SUM(i.quantity) - COALESCE((
+                    SELECT SUM(epi.quantity_sent)
+                    FROM exit_pass_items epi
+                    INNER JOIN exit_passes ep ON ep.id = epi.exit_pass_id
+                    INNER JOIN inventory i2 ON i2.id = epi.inventory_id
+                    WHERE i2.client_id = c.id AND ep.status NOT IN ('cancelled', 'returned')
+                ), 0) as available_pieces,
+                
+                -- Items con piezas disponibles: donde quantity > suma de piezas enviadas
+                SUM(CASE 
+                    WHEN i.quantity > COALESCE((
+                        SELECT SUM(epi2.quantity_sent) 
+                        FROM exit_pass_items epi2 
+                        INNER JOIN exit_passes ep2 ON ep2.id = epi2.exit_pass_id 
+                        WHERE epi2.inventory_id = i.id AND ep2.status NOT IN ('cancelled', 'returned')
+                    ), 0) 
+                    THEN 1 ELSE 0 
+                END) as available_items
+                
             FROM clients c
             INNER JOIN inventory i ON i.client_id = c.id
+            
             GROUP BY c.id, c.nombre, c.empresa, c.shipping_address_1, c.shipping_address_2
             ORDER BY c.nombre ASC
         ");
@@ -1391,6 +1619,41 @@ class Api extends CI_Controller {
             echo json_encode(['success' => false, 'message' => 'Error al resetear el sistema (DB Error)']);
         } else {
             echo json_encode(['success' => true, 'message' => 'Sistema reseteado exitosamente']);
+        }
+    }
+
+    public function update_internal_note($id) {
+        $json = file_get_contents('php://input');
+        $data = json_decode($json, true);
+
+        if (!$data) {
+            $this->output
+                ->set_status_header(400)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['error' => 'Invalid JSON']));
+            return;
+        }
+
+        $note_data = [
+            'internal_notes' => $data['internal_notes'] ?? ''
+        ];
+
+        // Usamos el modelo para actualizar (puedo reutilizar update_quotation_status o crear uno nuevo si es estricto, 
+        // pero update general funciona si paso los datos correctos al modelo). 
+        // Sin embargo, Quotation_model->update_quotation espera muchos datos obligatorios a veces.
+        // Mejor añadir un método específico en el modelo o usar db->update directo aquí si es simple.
+        // Voy a usar db->update directo por simplicidad y eficiencia para este campo único.
+        
+        $this->db->where('id', $id);
+        if ($this->db->update('quotations', $note_data)) {
+             $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => true, 'message' => 'Nota interna actualizada']));
+        } else {
+             $this->output
+                ->set_status_header(500)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => false, 'message' => 'Error al actualizar la nota']));
         }
     }
 

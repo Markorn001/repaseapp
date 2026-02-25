@@ -25,7 +25,9 @@ const Clients = () => {
 
     const fetchClients = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_clients`);
+            const response = await fetch(`${API_URL}/get_clients`, {
+                credentials: 'include'  // Enviar cookies de sesión
+            });
             const data = await response.json();
             setClients(data);
         } catch (error) {
@@ -40,7 +42,8 @@ const Clients = () => {
 
         try {
             const response = await fetch(`${API_URL}/delete_client/${id}`, {
-                method: 'DELETE'
+                method: 'DELETE',
+                credentials: 'include'  // Enviar cookies de sesión
             });
             const data = await response.json();
 
@@ -110,6 +113,7 @@ const Clients = () => {
                                     <th className="py-3 px-4">Nombre / Empresa</th>
                                     <th className="py-3 px-4">Contacto</th>
                                     <th className="py-3 px-4">Email</th>
+                                    <th className="py-3 px-4">Asesor</th>
                                     <th className="py-3 px-4">Origen</th>
                                     <th className="py-3 px-4">Estado</th>
                                     <th className="py-3 px-4 text-center">Acciones</th>
@@ -118,7 +122,7 @@ const Clients = () => {
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan="7" className="text-center py-5 text-muted">
+                                        <td colSpan="8" className="text-center py-5 text-muted">
                                             <div className="spinner-border text-primary me-2" role="status">
                                                 <span className="visually-hidden">Loading...</span>
                                             </div>
@@ -127,7 +131,7 @@ const Clients = () => {
                                     </tr>
                                 ) : filteredClients.length === 0 ? (
                                     <tr>
-                                        <td colSpan="7" className="text-center py-5 text-muted">
+                                        <td colSpan="8" className="text-center py-5 text-muted">
                                             No hay clientes registrados aún.
                                         </td>
                                     </tr>
@@ -149,6 +153,15 @@ const Clients = () => {
                                                     <div className="d-flex align-items-center gap-1 text-primary">
                                                         <Mail size={14} /> {client.email}
                                                     </div>
+                                                )}
+                                            </td>
+                                            <td className="px-4 small">
+                                                {client.vendedor ? (
+                                                    <div className="d-flex align-items-center gap-1 text-secondary">
+                                                        <User size={14} /> {client.vendedor}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-muted">-</span>
                                                 )}
                                             </td>
                                             <td className="px-4 small">

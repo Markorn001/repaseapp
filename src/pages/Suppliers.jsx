@@ -9,6 +9,15 @@ const Suppliers = () => {
     const [suppliers, setSuppliers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [columnFilters, setColumnFilters] = useState({
+        id: '',
+        company_name: '',
+        contact_name: '',
+        brands: '',
+        email: '',
+        phone: '',
+        location: ''
+    });
 
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1);
@@ -18,10 +27,10 @@ const Suppliers = () => {
         fetchSuppliers();
     }, []);
 
-    // Reset page when search changes
+    // Reset page when search or filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm]);
+    }, [searchTerm, columnFilters]);
 
     const fetchSuppliers = async () => {
         try {
@@ -55,10 +64,24 @@ const Suppliers = () => {
         }
     };
 
-    const filteredSuppliers = suppliers.filter(supplier =>
-        supplier.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (supplier.contact_name && supplier.contact_name.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
+    const filteredSuppliers = suppliers.filter(supplier => {
+        const matchesSearchTerm =
+            supplier.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (supplier.contact_name && supplier.contact_name.toLowerCase().includes(searchTerm.toLowerCase()));
+
+        const matchesColumnFilters =
+            (supplier.id?.toString() || '').includes(columnFilters.id) &&
+            (supplier.company_name || '').toLowerCase().includes(columnFilters.company_name.toLowerCase()) &&
+            (supplier.contact_name || '').toLowerCase().includes(columnFilters.contact_name.toLowerCase()) &&
+            (supplier.brands || '').toLowerCase().includes(columnFilters.brands.toLowerCase()) &&
+            ((supplier.email_1 || '').toLowerCase().includes(columnFilters.email.toLowerCase()) ||
+                (supplier.email_2 || '').toLowerCase().includes(columnFilters.email.toLowerCase())) &&
+            (supplier.phone || '').toLowerCase().includes(columnFilters.phone.toLowerCase()) &&
+            ((supplier.city || '').toLowerCase().includes(columnFilters.location.toLowerCase()) ||
+                (supplier.state || '').toLowerCase().includes(columnFilters.location.toLowerCase()));
+
+        return matchesSearchTerm && matchesColumnFilters;
+    });
 
     // Pagination calculations
     const indexOfLastItem = currentPage * itemsPerPage;
@@ -116,6 +139,79 @@ const Suppliers = () => {
                                 <th className="p-4 font-medium text-sm">Teléfono</th>
                                 <th className="p-4 font-medium text-sm">Ubicación</th>
                                 <th className="p-4 font-medium text-sm text-center">Acciones</th>
+                            </tr>
+                            <tr style={{ backgroundColor: 'var(--primary-light)', color: 'black' }}>
+                                <th className="p-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="#"
+                                        value={columnFilters.id}
+                                        onChange={(e) => setColumnFilters({ ...columnFilters, id: e.target.value })}
+                                        style={{ fontSize: '0.75rem', padding: '0.25rem' }}
+                                    />
+                                </th>
+                                <th className="p-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Filtrar..."
+                                        value={columnFilters.company_name}
+                                        onChange={(e) => setColumnFilters({ ...columnFilters, company_name: e.target.value })}
+                                        style={{ fontSize: '0.75rem', padding: '0.25rem' }}
+                                    />
+                                </th>
+                                <th className="p-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Filtrar..."
+                                        value={columnFilters.contact_name}
+                                        onChange={(e) => setColumnFilters({ ...columnFilters, contact_name: e.target.value })}
+                                        style={{ fontSize: '0.75rem', padding: '0.25rem' }}
+                                    />
+                                </th>
+                                <th className="p-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Filtrar..."
+                                        value={columnFilters.brands}
+                                        onChange={(e) => setColumnFilters({ ...columnFilters, brands: e.target.value })}
+                                        style={{ fontSize: '0.75rem', padding: '0.25rem' }}
+                                    />
+                                </th>
+                                <th className="p-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Filtrar..."
+                                        value={columnFilters.email}
+                                        onChange={(e) => setColumnFilters({ ...columnFilters, email: e.target.value })}
+                                        style={{ fontSize: '0.75rem', padding: '0.25rem' }}
+                                    />
+                                </th>
+                                <th className="p-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Filtrar..."
+                                        value={columnFilters.phone}
+                                        onChange={(e) => setColumnFilters({ ...columnFilters, phone: e.target.value })}
+                                        style={{ fontSize: '0.75rem', padding: '0.25rem' }}
+                                    />
+                                </th>
+                                <th className="p-2">
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Filtrar..."
+                                        value={columnFilters.location}
+                                        onChange={(e) => setColumnFilters({ ...columnFilters, location: e.target.value })}
+                                        style={{ fontSize: '0.75rem', padding: '0.25rem' }}
+                                    />
+                                </th>
+                                <th className="p-2"></th>
                             </tr>
                         </thead>
                         <tbody>

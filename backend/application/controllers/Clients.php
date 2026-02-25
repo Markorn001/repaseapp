@@ -147,7 +147,7 @@ class Clients extends CI_Controller {
         $user_id = $this->session->userdata('user_id');
         
         // Verificar permisos: los vendedores solo pueden editar sus propios clientes
-        if ($user_role === 'admin') {
+        if ($user_role === 'admin' || $user_role === 'supervisor') {
             $client = $this->Client_model->get_client_by_id($id);
         } else {
             $client = $this->Client_model->get_client_by_id($id, $user_id);
@@ -196,10 +196,8 @@ class Clients extends CI_Controller {
                 $user_role = $this->session->userdata('role');
                 
                 $client_data = [
-                    'nombre' => $this->input->post('nombre'),
                     'empresa' => $this->input->post('empresa'),
                     'contacto' => $this->input->post('contacto'),
-                    'email' => $this->input->post('email'),
                     'origen' => $this->input->post('origen'),
                     'observaciones' => $this->input->post('observaciones'),
                     'status' => $this->input->post('status'),
@@ -207,6 +205,12 @@ class Clients extends CI_Controller {
                     'shipping_address_2' => $this->input->post('shipping_address_2') ?: null,
                     'preferred_shipping_address' => $this->input->post('preferred_shipping_address') ?: null
                 ];
+
+                // Solo admin/supervisor pueden editar nombre y email una vez guardado
+                if ($user_role === 'admin' || $user_role === 'supervisor') {
+                    $client_data['nombre'] = $this->input->post('nombre');
+                    $client_data['email'] = $this->input->post('email');
+                }
                 
                 // Agregar campos de crédito solo para admin/supervisor
                 if ($user_role === 'admin' || $user_role === 'supervisor') {
@@ -262,8 +266,14 @@ class Clients extends CI_Controller {
         $user_role = $this->session->userdata('role');
         $user_id = $this->session->userdata('user_id');
         
+        // Vendedores no pueden eliminar clientes
+        if ($user_role === 'vendedor') {
+            $this->session->set_flashdata('error', 'No tienes permisos para eliminar clientes');
+            redirect('clients');
+        }
+        
         // Verificar permisos para eliminar
-        if ($user_role === 'admin') {
+        if ($user_role === 'admin' || $user_role === 'supervisor') {
             $result = $this->Client_model->delete_client($id);
         } else {
             $result = $this->Client_model->delete_client($id, $user_id);

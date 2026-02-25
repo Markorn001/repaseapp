@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Save, ArrowLeft, Plus, Trash2, List, Calendar, User, Clock, CreditCard, MapPin, Tag, Image as ImageIcon, FileText, X } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
 
+const TECHNICAL_NOTE_TEXT = "Esta cotización fue realizada en base a la poca información proporcionada por el cliente, se solicitó apoyo técnico a fábrica sin embargo estimado cliente le pedimos que cualquier duda la hagan antes de emitir la orden de compra, ya que no se aceptan cambios ni devoluciones por esta pieza.";
+
 const QuotationForm = ({ readOnly = false }) => {
     const navigate = useNavigate();
     const { id } = useParams();
@@ -16,6 +18,7 @@ const QuotationForm = ({ readOnly = false }) => {
     const [clientCreditInfo, setClientCreditInfo] = useState(null);
     const [clientSearch, setClientSearch] = useState('');
     const [showClientList, setShowClientList] = useState(false);
+    const [technicalNoteEnabled, setTechnicalNoteEnabled] = useState(false);
 
     // Initial state
     const [formData, setFormData] = useState({
@@ -96,7 +99,9 @@ const QuotationForm = ({ readOnly = false }) => {
 
     const fetchClients = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_clients`);
+            const response = await fetch(`${API_URL}/get_clients`, {
+                credentials: 'include'  // Enviar cookies de sesión para filtrar por rol
+            });
             const data = await response.json();
             setClients(data);
         } catch (error) {
@@ -106,7 +111,9 @@ const QuotationForm = ({ readOnly = false }) => {
 
     const fetchBrands = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_brands`);
+            const response = await fetch(`${API_URL}/get_brands`, {
+                credentials: 'include'
+            });
             const data = await response.json();
             setBrands(data);
         } catch (error) {
@@ -121,7 +128,9 @@ const QuotationForm = ({ readOnly = false }) => {
         }
 
         try {
-            const response = await fetch(`${API_URL}/get_client_credit/${clientId}`);
+            const response = await fetch(`${API_URL}/get_client_credit/${clientId}`, {
+                credentials: 'include'
+            });
             const data = await response.json();
             if (!data.error) {
                 setClientCreditInfo(data);
@@ -137,7 +146,9 @@ const QuotationForm = ({ readOnly = false }) => {
     const fetchQuotation = async () => {
         try {
             setLoading(true);
-            const response = await fetch(`${API_URL}/get_quotation/${id}`);
+            const response = await fetch(`${API_URL}/get_quotation/${id}`, {
+                credentials: 'include'
+            });
             const data = await response.json();
 
             if (data.error) {
@@ -158,6 +169,10 @@ const QuotationForm = ({ readOnly = false }) => {
                 brand: data.brand || '',
                 tax_rate: data.tax_rate || 16.00
             });
+
+            if (data.notes && data.notes.includes(TECHNICAL_NOTE_TEXT)) {
+                setTechnicalNoteEnabled(true);
+            }
 
             setExistingImages(data.images || []);
 
@@ -309,7 +324,8 @@ const QuotationForm = ({ readOnly = false }) => {
 
         try {
             const response = await fetch(`${API_URL}/delete_quotation_image/${imageId}`, {
-                method: 'DELETE'
+                method: 'DELETE',
+                credentials: 'include'
             });
             const data = await response.json();
 
@@ -333,11 +349,38 @@ const QuotationForm = ({ readOnly = false }) => {
             try {
                 await fetch(`${API_URL}/upload_quotation_image`, {
                     method: 'POST',
+                    credentials: 'include',
                     body: formData
                 });
             } catch (error) {
                 console.error('Error uploading image:', error);
                 // Continue with other images even if one fails
+            }
+        }
+    };
+
+    const handleTechnicalNoteToggle = (e) => {
+        const isChecked = e.target.checked;
+        setTechnicalNoteEnabled(isChecked);
+
+        let currentNotes = formData.notes || '';
+
+        if (isChecked) {
+            if (!currentNotes.includes(TECHNICAL_NOTE_TEXT)) {
+                // Agregar al final (con salto de línea si ya hay algo)
+                const newNotes = currentNotes.trim() ? `${currentNotes.trim()}\n\n${TECHNICAL_NOTE_TEXT}` : TECHNICAL_NOTE_TEXT;
+                setFormData(prev => ({ ...prev, notes: newNotes }));
+            }
+        } else {
+            // Remover el texto si está presente
+            if (currentNotes.includes(TECHNICAL_NOTE_TEXT)) {
+                // Intentar remover con los saltos de línea anteriores si existen
+                let newNotes = currentNotes.replace(`\n\n${TECHNICAL_NOTE_TEXT}`, '');
+                // Si no funcionó (quizás no había saltos de línea o era el único texto), remover directo
+                if (newNotes === currentNotes) {
+                    newNotes = currentNotes.replace(TECHNICAL_NOTE_TEXT, '');
+                }
+                setFormData(prev => ({ ...prev, notes: newNotes.trim() }));
             }
         }
     };
@@ -376,6 +419,7 @@ const QuotationForm = ({ readOnly = false }) => {
                 headers: {
                     'Content-Type': 'application/json',
                 },
+                credentials: 'include',  // Enviar cookies de sesión
                 body: JSON.stringify(dataToSend)
             });
 
@@ -896,6 +940,23 @@ const QuotationForm = ({ readOnly = false }) => {
                                 <h6 className="text-primary border-bottom pb-2 mb-3">
                                     <FileText className="me-2" size={18} /> Notas Adicionales
                                 </h6>
+
+                                {!readOnly && (
+                                    <div className="form-check form-switch mb-3">
+                                        <input
+                                            className="form-check-input"
+                                            type="checkbox"
+                                            id="technicalNoteToggle"
+                                            checked={technicalNoteEnabled}
+                                            onChange={handleTechnicalNoteToggle}
+                                            style={{ cursor: 'pointer' }}
+                                        />
+                                        <label className="form-check-label fw-bold text-dark" htmlFor="technicalNoteToggle" style={{ cursor: 'pointer' }}>
+                                            Habilitar Nota Técnica (Información Limitada)
+                                        </label>
+                                    </div>
+                                )}
+
                                 <div className="form-floating">
                                     <textarea
                                         className="form-control"

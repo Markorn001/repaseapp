@@ -1,5 +1,5 @@
 {
-  "name": "react-app",
+  "name": "opera360",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -13,11 +13,14 @@
     "@react-pdf/renderer": "^4.3.1",
     "bootstrap": "^5.3.8",
     "exceljs": "^4.4.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.1.0",
     "lucide-react": "^0.556.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-paginate": "^8.3.0",
     "react-router-dom": "^7.10.1",
+    "recharts": "^3.7.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

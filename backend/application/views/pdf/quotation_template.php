@@ -307,7 +307,7 @@ function format_phone_number($phone) {
           <th class="text-end"></th>
           <th class="text-end"></th>
           <th colspan="4" class="text-end">Total</th>
-          <th class="text-end">$<?php echo number_format($quotation->total, 2); ?></th>
+          <th class="text-end"><span style="font-weight: bold; margin-right: 5px;"><?php echo $quotation->currency; ?></span> $<?php echo number_format($quotation->total, 2); ?></th>
         </tr>
       </tfoot>
     </table>
@@ -381,6 +381,7 @@ function format_phone_number($phone) {
       <div class="text-center">
         <h6 style="color: #1D1D1B; margin-bottom: 10px;">Refacciones partes y servicios para grúas industriales S.A de C.V</h6>
         <h6 style="color: #1D1D1B; margin-bottom: 10px;">Comercializadora RGI S.A de C.V</h6>
+        <h6 style="color: #1D1D1B; margin-bottom: 10px;">Grupo de Soluciones Repase S.A de C.V</h6>
         <h6 style="color: #1D1D1B; margin-bottom: 5px;">REPASE NO tiene más Razones sociales de las mencionadas</h6>
       </div>
     </div>
@@ -605,8 +606,8 @@ function format_phone_number($phone) {
                   if (preg_match('/^http/', $img_path)) {
                       echo $img_path; 
                   } else {
-                      // Forzar localhost v4 para evitar problemas con [::1]
-                      echo 'http://localhost/cotizador-react/backend/' . ltrim($img_path, '/');
+                      // Usar base_url() para que funcione en local y en producción (repase.mx/opera360)
+                      echo base_url() . ltrim($img_path, '/');
                   }
                   ?>" 
                    crossorigin="anonymous" 
@@ -722,9 +723,9 @@ async function generarPDF() {
     // Array para almacenar todas las páginas
     const paginas = [];
     
-    // Configuración para html2canvas - Optimizada para menor tamaño
+    // Configuración para html2canvas
     const canvas1 = await html2canvas(cotizacion, {
-      scale: 1.5,
+      scale: 2.5, // Aumentado para mejor calidad
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
@@ -737,7 +738,7 @@ async function generarPDF() {
     });
 
     const canvas2 = await html2canvas(paginaCondiciones, {
-      scale: 1.5,
+      scale: 2.5,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
@@ -749,9 +750,9 @@ async function generarPDF() {
       removeContainer: true
     });
 
-    // Convertir canvas a imagen con compresión JPEG para menor tamaño
-    const imgData1 = canvas1.toDataURL('image/jpeg', 0.7);
-    const imgData2 = canvas2.toDataURL('image/jpeg', 0.7);
+    // Convertir canvas a imagen con alta calidad
+    const imgData1 = canvas1.toDataURL('image/jpeg', 0.95);
+    const imgData2 = canvas2.toDataURL('image/jpeg', 0.95);
     
     // Agregar las primeras dos páginas
     paginas.push(imgData1);
@@ -764,7 +765,7 @@ async function generarPDF() {
     // Si existe la página de imágenes, agregarla también
     if (paginaImagenes) {
       canvas3 = await html2canvas(paginaImagenes, {
-        scale: 1.5,
+        scale: 2.5,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
@@ -776,7 +777,7 @@ async function generarPDF() {
         removeContainer: true
       });
       
-      imgData3 = canvas3.toDataURL('image/jpeg', 0.7);
+      imgData3 = canvas3.toDataURL('image/jpeg', 0.95);
       paginas.push(imgData3);
     }
 

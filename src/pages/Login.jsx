@@ -1,16 +1,30 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { API_URL, BASE_URL } from '../config';
 import './Login.css';
 
 const Login = () => {
     const navigate = useNavigate();
+    const { login: authLogin, isAuthenticated } = useAuth();
     const [formData, setFormData] = useState({
         username: '',
         password: ''
     });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    // Si ya está autenticado, redirigir según el rol
+    useEffect(() => {
+        if (isAuthenticated) {
+            const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+            if (storedUser?.role?.toLowerCase() === 'vendedor') {
+                navigate('/quotations');
+            } else {
+                navigate('/');
+            }
+        }
+    }, [isAuthenticated, navigate]);
 
     const handleChange = (e) => {
         setFormData({
@@ -31,7 +45,10 @@ const Login = () => {
         setError('');
 
         try {
-            const response = await fetch(`${API_URL}/login`, {
+            const loginUrl = `${API_URL}/login`;
+            console.log('Intentando login en:', loginUrl);
+
+            const response = await fetch(loginUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -40,15 +57,40 @@ const Login = () => {
                 body: JSON.stringify(formData)
             });
 
+            console.log('Status:', response.status);
+            console.log('Headers:', response.headers);
+
+            // Verificar si la respuesta es JSON
+            const contentType = response.headers.get('content-type');
+            if (!contentType || !contentType.includes('application/json')) {
+                const text = await response.text();
+                console.error('Respuesta no es JSON. Status:', response.status);
+                console.error('Contenido recibido:', text.substring(0, 500));
+
+                // Intentar mostrar un mensaje más útil
+                if (response.status === 404) {
+                    setError('Endpoint no encontrado. Verifica la configuración del servidor.');
+                } else if (response.status >= 500) {
+                    setError('Error del servidor. Por favor, contacta al administrador.');
+                } else {
+                    setError('Error de conexión. Por favor, verifica la configuración.');
+                }
+                return;
+            }
+
             const data = await response.json();
 
             if (data.success) {
-                // Guardar datos de sesión si es necesario
+                // Usar el método login del contexto
                 if (data.user) {
-                    localStorage.setItem('user', JSON.stringify(data.user));
+                    authLogin(data.user);
                 }
-                // Redirigir al dashboard
-                navigate('/');
+                // Redirigir según el rol
+                if (data.user?.role?.toLowerCase() === 'vendedor') {
+                    navigate('/quotations');
+                } else {
+                    navigate('/');
+                }
             } else {
                 setError(data.error || 'Credenciales incorrectas');
             }
@@ -121,12 +163,12 @@ const Login = () => {
                             </div>
                             <img
                                 src={`${BASE_URL}/assets/images/logos/logorepase.png`}
-                                alt="Logo Cotizador"
+                                alt="Logo Opera360"
                                 className="login-logo"
                             />
                         </div>
-                        <h2><i className="fas fa-user-lock me-2"></i>Login Repase</h2>
-                        <p>Sistema de Cotizador</p>
+                        <h2><i className="fas fa-user-lock me-2"></i>Login Opera360</h2>
+                        <p>Sistema de Gestión Operativa</p>
                     </div>
 
                     <div className="login-body">

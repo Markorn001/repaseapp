@@ -12,10 +12,17 @@ class Inventory_model extends CI_Model {
     public function get_all_inventory($filters = []) {
         $this->db->select('inventory.*, 
                           clients.nombre as client_name, 
-                          suppliers.company_name as supplier_name');
+                          suppliers.company_name as supplier_name,
+                          users.username as created_by_name,
+                          (SELECT COALESCE(SUM(epi.quantity_sent), 0) 
+                           FROM exit_pass_items epi
+                           INNER JOIN exit_passes ep ON ep.id = epi.exit_pass_id
+                           WHERE epi.inventory_id = inventory.id 
+                           AND ep.status NOT IN (\'cancelled\', \'returned\')) as quantity_delivered');
         $this->db->from('inventory');
         $this->db->join('clients', 'clients.id = inventory.client_id', 'left');
         $this->db->join('suppliers', 'suppliers.id = inventory.supplier_id', 'left');
+        $this->db->join('users', 'users.id = inventory.created_by', 'left');
         
         // Aplicar filtros
         if (!empty($filters['status'])) {
@@ -89,7 +96,23 @@ class Inventory_model extends CI_Model {
         }
 
         $inserted_count = 0;
+        
+        // Preparar tasas globales
+        $discount_rate = isset($quotation->discount_rate) ? floatval($quotation->discount_rate) : 0;
+        $tax_rate = isset($quotation->tax_rate) ? floatval($quotation->tax_rate) : 0;
+        
         foreach ($items as $item) {
+            // Calcular total real del item (subtotal - descuento + iva)
+            $subtotal = isset($item->subtotal) ? floatval($item->subtotal) : 0;
+            
+            // Aplicar descuento proporcional
+            $discount_amount = ($subtotal * $discount_rate) / 100;
+            $subtotal_after_discount = $subtotal - $discount_amount;
+            
+            // Aplicar IVA sobre el monto con descuento
+            $tax_amount = ($subtotal_after_discount * $tax_rate) / 100;
+            $final_total = $subtotal_after_discount + $tax_amount;
+            
             $inventory_data = [
                 'quotation_id' => $quotation_id,
                 'order_number' => $order_number,
@@ -98,7 +121,7 @@ class Inventory_model extends CI_Model {
                 'brand' => isset($quotation->brand) ? $quotation->brand : null,
                 'quantity' => isset($item->quantity) ? $item->quantity : 1,
                 'unit_price' => isset($item->unit_price) ? $item->unit_price : 0,
-                'total_price' => isset($item->total_price) ? $item->total_price : 0,
+                'total_price' => $final_total,
                 'supplier_cost' => 0,
                 'delivery_time' => isset($item->delivery_time) ? $item->delivery_time : null,
                 'status' => 'in_stock',

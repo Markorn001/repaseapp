@@ -14,7 +14,8 @@ const OrderEdit = () => {
         supplier_id: '',
         currency: 'MXN',
         apply_iva: false,
-        delivery_date: ''
+        delivery_date: '',
+        sold_to_company: ''
     });
     const [items, setItems] = useState([]);
 
@@ -39,7 +40,8 @@ const OrderEdit = () => {
                 supplier_id: data.order_supplier_id || '',
                 currency: data.order_currency || 'MXN',
                 apply_iva: data.order_apply_iva == 1,
-                delivery_date: data.order_delivery_date || ''
+                delivery_date: data.order_delivery_date || '',
+                sold_to_company: data.sold_to_company || ''
             });
             setItems(data.items || []);
         } catch (error) {
@@ -74,6 +76,12 @@ const OrderEdit = () => {
         ));
     };
 
+    const handleItemDeliveryTimeChange = (itemId, time) => {
+        setItems(prev => prev.map(item =>
+            item.id === itemId ? { ...item, supplier_delivery_time: time } : item
+        ));
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setSaving(true);
@@ -83,7 +91,8 @@ const OrderEdit = () => {
             const itemsData = {};
             items.forEach(item => {
                 itemsData[item.id] = {
-                    supplier_cost: item.supplier_cost || 0
+                    supplier_cost: item.supplier_cost || 0,
+                    supplier_delivery_time: item.supplier_delivery_time !== undefined ? item.supplier_delivery_time : (item.delivery_time || '')
                 };
             });
 
@@ -116,7 +125,8 @@ const OrderEdit = () => {
     const calculateTotals = () => {
         const subtotal = items.reduce((sum, item) => {
             const cost = parseFloat(item.supplier_cost) || 0;
-            return sum + cost;
+            const quantity = parseFloat(item.quantity) || 1;
+            return sum + (cost * quantity);
         }, 0);
 
         let iva = 0;
@@ -184,6 +194,28 @@ const OrderEdit = () => {
                                 <p><strong>Marca/Modelo:</strong> {order.brand || 'N/A'}</p>
                             </div>
                         </div>
+                        <div className="row mt-3">
+                            <div className="col-md-12">
+                                <label className="form-label"><strong>El cliente compró a:</strong></label>
+                                <select
+                                    className="form-select"
+                                    name="sold_to_company"
+                                    value={formData.sold_to_company || ''}
+                                    onChange={handleChange}
+                                >
+                                    <option value="">Seleccionar empresa...</option>
+                                    <option value="Refacciones partes y servicios para gruas industriales sa de cv">
+                                        Refacciones partes y servicios para gruas industriales sa de cv
+                                    </option>
+                                    <option value="Comercializadora Rgi sa de cv">
+                                        Comercializadora Rgi sa de cv
+                                    </option>
+                                    <option value="Grupo de Soluciones Repase Sa de Cv">
+                                        Grupo de Soluciones Repase Sa de Cv
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -220,6 +252,7 @@ const OrderEdit = () => {
                                 >
                                     <option value="MXN">MXN</option>
                                     <option value="USD">USD</option>
+                                    <option value="EUR">EUR</option>
                                 </select>
                             </div>
                             <div className="col-md-3">
@@ -266,10 +299,11 @@ const OrderEdit = () => {
                                         <th className="px-3">#</th>
                                         <th className="px-3">Descripción</th>
                                         <th className="px-3">No. Parte</th>
-                                        <th className="px-3">T.E.</th>
                                         <th className="px-3">Cant.</th>
                                         <th className="px-3">Precio Unit. Cliente</th>
-                                        <th className="px-3 bg-warning">Costo Total Proveedor</th>
+                                        <th className="px-3 bg-warning text-dark">Costo Unit. Proveedor</th>
+                                        <th className="px-3 bg-warning text-dark">Costo Total Proveedor</th>
+                                        <th className="px-3">Tiempo Entrega</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -278,7 +312,6 @@ const OrderEdit = () => {
                                             <td className="px-3">{index + 1}</td>
                                             <td className="px-3">{item.description}</td>
                                             <td className="px-3">{item.part_number || 'N/A'}</td>
-                                            <td className="px-3">{item.delivery_time || 'STOCK'}</td>
                                             <td className="px-3">{item.quantity}</td>
                                             <td className="px-3">${parseFloat(item.unit_price).toFixed(2)}</td>
                                             <td className="px-3 bg-warning bg-opacity-10">
@@ -289,6 +322,18 @@ const OrderEdit = () => {
                                                     value={item.supplier_cost || ''}
                                                     onChange={(e) => handleItemCostChange(item.id, e.target.value)}
                                                     placeholder="0.00"
+                                                />
+                                            </td>
+                                            <td className="px-3 bg-warning bg-opacity-10 fw-bold">
+                                                ${((parseFloat(item.supplier_cost) || 0) * (parseFloat(item.quantity) || 0)).toFixed(2)}
+                                            </td>
+                                            <td className="px-3">
+                                                <input
+                                                    type="text"
+                                                    className="form-control form-control-sm"
+                                                    value={item.supplier_delivery_time !== undefined ? item.supplier_delivery_time : (item.delivery_time || '')}
+                                                    onChange={(e) => handleItemDeliveryTimeChange(item.id, e.target.value)}
+                                                    placeholder="Tiempo entrega"
                                                 />
                                             </td>
                                         </tr>

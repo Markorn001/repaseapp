@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS `exit_passes` (
   `client_company` varchar(255) DEFAULT NULL,
   `delivery_address` text DEFAULT NULL,
   `notes` text DEFAULT NULL,
-  `status` enum('pending','in_transit','delivered','cancelled') DEFAULT 'pending',
+  `status` enum('pending','in_transit','delivered','cancelled','returned') DEFAULT 'pending',
   `total_items` int(11) DEFAULT 0,
   `created_by` int(11) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
