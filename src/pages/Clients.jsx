@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Eye, Edit, Trash2, Mail, User, Building } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, Mail, User, Building, FileSpreadsheet } from 'lucide-react';
 import { API_URL } from '../config';
 import ReactPaginate from 'react-paginate';
+import { generateClientsExcel } from '../utils/excelGenerator';
+import { useAuth } from '../context/AuthContext';
 
 const Clients = () => {
     const navigate = useNavigate();
+    const { user } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const [clients, setClients] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -75,10 +79,23 @@ const Clients = () => {
                     <h1 className="h3 mb-0 text-gray-800">Clientes</h1>
                     <p className="text-muted mb-0">Gestiona tu cartera de clientes</p>
                 </div>
-                <button className="btn btn-primary" onClick={() => navigate('/clients/create')}>
-                    <Plus size={20} className="me-2" />
-                    Nuevo Cliente
-                </button>
+                <div className="d-flex gap-2">
+                    {isAdmin && (
+                        <button
+                            className="btn btn-outline-success"
+                            onClick={() => generateClientsExcel(filteredClients)}
+                            disabled={filteredClients.length === 0}
+                            title="Descargar la lista de clientes en Excel"
+                        >
+                            <FileSpreadsheet size={20} className="me-2" />
+                            Descargar Excel
+                        </button>
+                    )}
+                    <button className="btn btn-primary" onClick={() => navigate('/clients/create')}>
+                        <Plus size={20} className="me-2" />
+                        Nuevo Cliente
+                    </button>
+                </div>
             </div>
 
             <div className="card shadow-sm mb-4">

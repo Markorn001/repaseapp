@@ -107,11 +107,20 @@ class Exit_pass_model extends CI_Model {
     }
 
     // Obtener todos los pases de salida
-    public function get_all_exit_passes() {
-        $this->db->select('ep.*, u.username as created_by_name, 
+    public function get_all_exit_passes($user_id = null, $user_role = null) {
+        $this->db->select('ep.*, 
+                           u.username as created_by_name,
+                           u2.username as client_seller_name,
                            (SELECT SUM(quantity_sent) FROM exit_pass_items WHERE exit_pass_id = ep.id) as total_pieces');
         $this->db->from('exit_passes ep');
         $this->db->join('users u', 'u.id = ep.created_by', 'left');
+        $this->db->join('clients c', 'c.id = ep.client_id', 'left');
+        $this->db->join('users u2', 'u2.id = c.user_id', 'left');
+
+        // Si el usuario es vendedor, solo ver pases de salida de sus clientes asignados
+        if ($user_role === 'vendedor' && $user_id) {
+            $this->db->where('c.user_id', $user_id);
+        }
         $this->db->order_by("CASE WHEN ep.status = 'pending' THEN 0 ELSE 1 END", "ASC", false);
         $this->db->order_by('ep.created_at', 'DESC');
         $query = $this->db->get();
@@ -119,12 +128,21 @@ class Exit_pass_model extends CI_Model {
     }
 
     // Obtener pase de salida por ID
-    public function get_exit_pass_by_id($id) {
-        $this->db->select('ep.*, u.username as created_by_name,
+    public function get_exit_pass_by_id($id, $user_id = null, $user_role = null) {
+        $this->db->select('ep.*, 
+                           u.username as created_by_name,
+                           u2.username as client_seller_name,
                            (SELECT SUM(quantity_sent) FROM exit_pass_items WHERE exit_pass_id = ep.id) as total_pieces');
         $this->db->from('exit_passes ep');
         $this->db->join('users u', 'u.id = ep.created_by', 'left');
+        $this->db->join('clients c', 'c.id = ep.client_id', 'left');
+        $this->db->join('users u2', 'u2.id = c.user_id', 'left');
         $this->db->where('ep.id', $id);
+
+        // Si el usuario es vendedor, asegurar que el pase sea de un cliente asignado a él
+        if ($user_role === 'vendedor' && $user_id) {
+            $this->db->where('c.user_id', $user_id);
+        }
         $query = $this->db->get();
         return $query->row();
     }

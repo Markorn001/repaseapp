@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Eye, Edit, Trash2, FileText, Calendar, User, StickyNote } from 'lucide-react';
+import { Plus, Eye, Edit, Trash2, FileText, Calendar, User, StickyNote, Search, X, FileSpreadsheet } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
 import ReactPaginate from 'react-paginate';
+import { generateQuotationInvoiceExcel } from '../utils/excelGenerator';
 
 const Quotations = () => {
     const navigate = useNavigate();
@@ -17,6 +18,10 @@ const Quotations = () => {
         status: ''
     });
 
+    const [partNumberSearch, setPartNumberSearch] = useState('');
+    const [partNumberMatchIds, setPartNumberMatchIds] = useState(null);
+    const partNumberDebounceRef = useRef(null);
+
     // Modal state for order type selection
     const [showOrderTypeModal, setShowOrderTypeModal] = useState(false);
     const [pendingApproval, setPendingApproval] = useState(null);
@@ -29,13 +34,75 @@ const Quotations = () => {
     const [showNoteModal, setShowNoteModal] = useState(false);
     const [noteData, setNoteData] = useState({ id: null, content: '', quotationNumber: '' });
 
+    // Modal state for Excel (Solicitud de Factura) - selección de empresa emisora
+    const [showExcelModal, setShowExcelModal] = useState(false);
+    const [excelQuotation, setExcelQuotation] = useState(null);
+    const EMISORAS = [
+        { key: '1', name: 'Refacciones partes y servicios para grúas industriales S.A de C.V' },
+        { key: '2', name: 'Comercializadora RGI S.A de C.V' },
+        { key: '3', name: 'Grupo de Soluciones Repase S.A de C.V' },
+    ];
+
+    const openExcelModal = (quotation) => {
+        setExcelQuotation(quotation);
+        setShowExcelModal(true);
+    };
+
+    const handleDownloadExcel = async (empresaKey) => {
+        if (!excelQuotation) return;
+        const emp = EMISORAS.find(e => e.key === empresaKey);
+        try {
+            // Datos completos de la cotización (incluye items)
+            const res = await fetch(`${API_URL}/get_quotation/${excelQuotation.id}`, { credentials: 'include' });
+            const quotation = await res.json();
+
+            // RFC desde la ficha del cliente
+            let rfc = 'RFC sin registro en sistema';
+            if (quotation.client_id) {
+                try {
+                    const cRes = await fetch(`${API_URL}/get_client/${quotation.client_id}`, { credentials: 'include' });
+                    const client = await cRes.json();
+                    if (client && client.rfc) rfc = client.rfc;
+                } catch { /* sin RFC */ }
+            }
+
+            await generateQuotationInvoiceExcel({ ...quotation, rfc }, emp ? emp.name : '');
+        } catch (error) {
+            console.error('Error al generar Excel:', error);
+            alert('Error al generar el archivo Excel');
+        } finally {
+            setShowExcelModal(false);
+            setExcelQuotation(null);
+        }
+    };
+
     useEffect(() => {
         fetchQuotations();
     }, []);
 
+    useEffect(() => {
+        clearTimeout(partNumberDebounceRef.current);
+        if (!partNumberSearch.trim()) {
+            setPartNumberMatchIds(null);
+            return;
+        }
+        partNumberDebounceRef.current = setTimeout(async () => {
+            try {
+                const res = await fetch(`${API_URL}/get_quotations_by_part?part_number=${encodeURIComponent(partNumberSearch)}`, { credentials: 'include' });
+                const ids = await res.json();
+                setPartNumberMatchIds(new Set(ids));
+            } catch {
+                setPartNumberMatchIds(null);
+            }
+        }, 400);
+        return () => clearTimeout(partNumberDebounceRef.current);
+    }, [partNumberSearch]);
+
     const fetchQuotations = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_quotations`);
+            const response = await fetch(`${API_URL}/get_quotations`, {
+                credentials: 'include', // importante para que el backend conozca el usuario/rol
+            });
             const data = await response.json();
             setQuotations(data);
         } catch (error) {
@@ -47,7 +114,9 @@ const Quotations = () => {
 
     const fetchQuotationItems = async (quotationId) => {
         try {
-            const response = await fetch(`${API_URL}/get_quotation/${quotationId}`);
+            const response = await fetch(`${API_URL}/get_quotation/${quotationId}`, {
+                credentials: 'include',
+            });
             const data = await response.json();
             if (data && data.items) {
                 return data.items;
@@ -72,6 +141,7 @@ const Quotations = () => {
             const response = await fetch(`${API_URL}/update_status/${id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({ status: newStatus })
             });
             const data = await response.json();
@@ -96,6 +166,7 @@ const Quotations = () => {
             const response = await fetch(`${API_URL}/update_status/${pendingApproval}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({
                     status: 'approved',
                     order_type: orderType,
@@ -137,7 +208,8 @@ const Quotations = () => {
 
         try {
             const response = await fetch(`${API_URL}/delete_quotation/${id}`, {
-                method: 'DELETE'
+                method: 'DELETE',
+                credentials: 'include',
             });
             const data = await response.json();
 
@@ -164,8 +236,9 @@ const Quotations = () => {
         const matchTotal = filters.total ? (quotation.total || '').toString().includes(filters.total) : true;
         const matchAgent = (quotation.created_by_name || '').toLowerCase().includes(filters.agent.toLowerCase());
         const matchStatus = filters.status ? quotation.status === filters.status : true;
+        const matchPartNumber = partNumberMatchIds ? partNumberMatchIds.has(parseInt(quotation.id)) : true;
 
-        return matchNumber && matchClient && matchDate && matchTotal && matchAgent && matchStatus;
+        return matchNumber && matchClient && matchDate && matchTotal && matchAgent && matchStatus && matchPartNumber;
     });
 
     const openNoteModal = (quotation) => {
@@ -184,6 +257,7 @@ const Quotations = () => {
             const response = await fetch(`${API_URL}/update_internal_note/${noteData.id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({ internal_notes: noteData.content })
             });
             const data = await response.json();
@@ -208,7 +282,7 @@ const Quotations = () => {
     // Reset page when filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [filters]);
+    }, [filters, partNumberMatchIds]);
 
     // Pagination calculations
     const indexOfLastItem = currentPage * itemsPerPage;
@@ -364,10 +438,38 @@ const Quotations = () => {
                 </div>
 
                 <div className="card shadow-sm">
-                    <div className="card-header bg-primary text-white">
+                    <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                         <h5 className="card-title mb-0">
                             <span className="me-2">☰</span> Lista de Cotizaciones
                         </h5>
+                        <div className="d-flex align-items-center gap-2" style={{ minWidth: '280px' }}>
+                            <div className="input-group input-group-sm">
+                                <span className="input-group-text bg-white border-0">
+                                    <Search size={14} className="text-muted" />
+                                </span>
+                                <input
+                                    type="text"
+                                    className="form-control border-0"
+                                    placeholder="Buscar por número de parte..."
+                                    value={partNumberSearch}
+                                    onChange={(e) => setPartNumberSearch(e.target.value)}
+                                />
+                                {partNumberSearch && (
+                                    <button
+                                        className="btn btn-white border-0 bg-white"
+                                        onClick={() => setPartNumberSearch('')}
+                                        title="Limpiar búsqueda"
+                                    >
+                                        <X size={14} className="text-muted" />
+                                    </button>
+                                )}
+                            </div>
+                            {partNumberMatchIds && (
+                                <span className="badge bg-warning text-dark text-nowrap">
+                                    {partNumberMatchIds.size} resultado{partNumberMatchIds.size !== 1 ? 's' : ''}
+                                </span>
+                            )}
+                        </div>
                     </div>
                     <div className="card-body p-0">
                         <div className="table-responsive">
@@ -542,6 +644,13 @@ const Quotations = () => {
                                                             onClick={() => window.open(`${BASE_URL}/index.php/Pdf_generator/quotation/${quotation.id}`, '_blank')}
                                                         >
                                                             <FileText size={16} />
+                                                        </button>
+                                                        <button
+                                                            className="btn btn-outline-success"
+                                                            title="Descargar Solicitud de Factura (Excel)"
+                                                            onClick={() => openExcelModal(quotation)}
+                                                        >
+                                                            <FileSpreadsheet size={16} />
                                                         </button>
                                                         <button
                                                             className="btn btn-outline-warning"
@@ -812,6 +921,52 @@ const Quotations = () => {
                                 >
                                     <i className="fas fa-boxes me-2"></i>
                                     Ver Pedidos
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal selector de empresa emisora para Excel */}
+            {showExcelModal && (
+                <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+                    <div className="modal-dialog modal-dialog-centered">
+                        <div className="modal-content">
+                            <div className="modal-header bg-success text-white">
+                                <h5 className="modal-title">
+                                    <FileSpreadsheet className="me-2" size={20} />
+                                    Solicitud de Factura{excelQuotation ? ` - ${excelQuotation.quotation_number}` : ''}
+                                </h5>
+                                <button
+                                    type="button"
+                                    className="btn-close btn-close-white"
+                                    onClick={() => { setShowExcelModal(false); setExcelQuotation(null); }}
+                                ></button>
+                            </div>
+                            <div className="modal-body">
+                                <p className="mb-3">Selecciona la empresa emisora para generar el Excel:</p>
+                                <div className="d-grid gap-2">
+                                    {EMISORAS.map((emp) => (
+                                        <button
+                                            key={emp.key}
+                                            type="button"
+                                            className="btn btn-outline-success text-start py-3"
+                                            onClick={() => handleDownloadExcel(emp.key)}
+                                        >
+                                            <FileSpreadsheet size={18} className="me-2" />
+                                            {emp.name}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => { setShowExcelModal(false); setExcelQuotation(null); }}
+                                >
+                                    Cancelar
                                 </button>
                             </div>
                         </div>

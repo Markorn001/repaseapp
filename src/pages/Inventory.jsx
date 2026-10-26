@@ -34,7 +34,9 @@ const Inventory = () => {
             if (statusFilter) params.append('status', statusFilter);
             if (params.toString()) url += `?${params.toString()}`;
 
-            const response = await fetch(url);
+            const response = await fetch(url, {
+                credentials: 'include', // necesario para que el backend conozca el vendedor actual
+            });
             const data = await response.json();
             setInventory(data);
         } catch (error) {
@@ -294,6 +296,7 @@ const Inventory = () => {
                                     <th>Precio Unit.</th>
                                     <th>Total</th>
                                     <th>Cliente</th>
+                                    <th>Vendedor</th>
                                     <th>Estado</th>
                                     <th>Fecha</th>
                                 </tr>
@@ -301,7 +304,7 @@ const Inventory = () => {
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan="13" className="text-center py-4">
+                                        <td colSpan="14" className="text-center py-4">
                                             <div className="spinner-border text-primary" role="status">
                                                 <span className="visually-hidden">Cargando...</span>
                                             </div>
@@ -309,7 +312,7 @@ const Inventory = () => {
                                     </tr>
                                 ) : currentItems.length === 0 ? (
                                     <tr>
-                                        <td colSpan="13" className="text-center py-4 text-muted">
+                                        <td colSpan="14" className="text-center py-4 text-muted">
                                             No hay items en los pedidos
                                         </td>
                                     </tr>
@@ -337,6 +340,7 @@ const Inventory = () => {
                                                 ${((parseInt(item.quantity) - (parseInt(item.quantity_delivered) || 0)) * parseFloat(item.unit_price || 0)).toLocaleString('es-MX', { minimumFractionDigits: 2 })}
                                             </td>
                                             <td>{item.client_name || '-'}</td>
+                                            <td>{item.created_by_name || '-'}</td>
                                             <td>{getStatusBadge(item.status)}</td>
                                             <td className="text-muted small">
                                                 {new Date(item.created_at).toLocaleDateString('es-MX')}

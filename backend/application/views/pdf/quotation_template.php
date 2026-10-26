@@ -324,7 +324,7 @@ function format_phone_number($phone) {
             <table class="table table-hover align-middle" style="font-size: 10px;">
               <tbody>
                 <tr></tr>
-                <?php if(isset($quotation->brand) && $quotation->brand): ?>
+                <?php if(isset($quotation->brand) && $quotation->brand && (!isset($quotation->show_brand) || $quotation->show_brand)): ?>
                 <tr>
                   <td style="font-weight:bold; letter-spacing:2px; color:#1D1D1B; font-size:0.95em;">Marca</td>
                   <td style="color:#1D1D1B; font-size:0.95em;"><?php echo $quotation->brand; ?></td>
@@ -342,7 +342,13 @@ function format_phone_number($phone) {
                 <tr>
                   <td style="font-weight:bold; letter-spacing:2px; color:#1D1D1B; font-size:0.95em;">Forma de pago</td>
                   <td style="color:#1D1D1B; font-size:0.95em;"><?php echo $quotation->payment_terms; ?></td>
-                </tr>               
+                </tr>
+                <?php if(isset($quotation->equipment_data) && trim($quotation->equipment_data) !== ''): ?>
+                <tr>
+                  <td style="font-weight:bold; letter-spacing:2px; color:#1D1D1B; font-size:0.95em;">Datos del equipo proporcionado por el cliente</td>
+                  <td style="color:#1D1D1B; font-size:0.95em;"><?php echo nl2br(htmlspecialchars($quotation->equipment_data)); ?></td>
+                </tr>
+                <?php endif; ?>
               </tbody>
             </table>
           </div>
@@ -437,8 +443,8 @@ function format_phone_number($phone) {
                 <tr style="margin: 0; padding: 0;">
                   <td style="width: 30px; vertical-align: top; font-weight: bold; color: #1D1D1B; margin: 0; padding: 0;">G.</td>
                   <td style="color: #1D1D1B; font-size: 0.9em; margin: 0; padding: 0;">
-                    Si el pago es en moneda nacional y la cotización está en dólares americanos, utilizar el tipo de cambio interbancario 
-                    disponible en <a href="https://www.banxico.org.mx/tipcamb/main.do?page=tip&idioma=sp" target="_blank" style="color: #0082fb;">https://www.banxico.org.mx/tipcamb/main.do?page=tip&idioma=sp</a>
+                    Si el pago es en Moneda Nacional y la cotización está en Dólares americanos, utilizar el tipo de cambio Banamex-Venta ó el tipo de cambio interbancario.
+                    <a href="https://www.banamex.com/economia-finanzas/es/mercado-de-divisas/index.html" target="_blank" style="color: #0082fb;">https://www.banamex.com/economia-finanzas/es/mercado-de-divisas/index.html</a>
                   </td>
                 </tr>
               </tbody>
@@ -547,12 +553,13 @@ function format_phone_number($phone) {
         <div style="margin-bottom: 20px;">
           <h6 style="color: #1D1D1B; font-weight: bold; margin-bottom: 10px;">Comercializadora RGI S.A DE C.V / RFC CRG210423TG0</h6>
           <div style="margin-left: 15px;">
-            <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 5px;">
-              <strong>BANAMEX DÓLARES:</strong> Clave interbancaria 002540077394103418 Plaza 773 Cuenta 9410341 ABA | SWIFT BNMXMXMM
+             <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 5px;">
+              <strong>BANAMEX MONEDA NACIONAL:</strong>Sucursal – 7017 No. Cuenta - 7482364 CLABE 002540701774823642 
             </p>
             <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 5px;">
-              <strong>BANAMEX MONEDA NACIONAL:</strong> Sucursal – 4225 No. Cuenta - 9000550 CLABE - 002540422590005509 ABA | SWIFT BNMXMXMM
+              <strong>BANAMEX DÓLARES:</strong>Sucursal – 4225 No. Cuenta - 9000550 CLABE - 002540422590005509  ABA | SWIFT BNMXMXMM 
             </p>
+           
           </div>
         </div>
 

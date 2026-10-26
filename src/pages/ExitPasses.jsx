@@ -107,7 +107,9 @@ const ExitPasses = () => {
 
     const fetchPasses = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_exit_passes`);
+            const response = await fetch(`${API_URL}/get_exit_passes`, {
+                credentials: 'include', // para que el backend conozca el vendedor actual
+            });
             const data = await response.json();
             setPasses(data);
         } catch (error) {
@@ -157,6 +159,7 @@ const ExitPasses = () => {
             const response = await fetch(`${API_URL}/update_exit_pass_status/${id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify(body)
             });
             const data = await response.json();
@@ -184,7 +187,9 @@ const ExitPasses = () => {
 
     const fetchClientsSummary = async () => {
         try {
-            const response = await fetch(`${API_URL}/get_clients_inventory_summary`);
+            const response = await fetch(`${API_URL}/get_clients_inventory_summary`, {
+                credentials: 'include',
+            });
             const data = await response.json();
             setClientsSummary(data);
         } catch (error) {
@@ -197,7 +202,9 @@ const ExitPasses = () => {
     const fetchInventory = async () => {
         try {
             // No filtrar por status, obtener todo de pedidos con quantity_delivered
-            const response = await fetch(`${API_URL}/get_inventory`);
+            const response = await fetch(`${API_URL}/get_inventory`, {
+                credentials: 'include',
+            });
             const data = await response.json();
             setInventory(data);
         } catch (error) {
@@ -407,6 +414,7 @@ const ExitPasses = () => {
                                 <tr>
                                     <th>Cliente</th>
                                     <th>Empresa</th>
+                                    <th>Vendedor</th>
                                     <th className="text-center">Órdenes</th>
                                     <th className="text-center">Partidas Sol.</th>
                                     <th className="text-center">Pzas Sol.</th>
@@ -420,7 +428,7 @@ const ExitPasses = () => {
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan="7" className="text-center py-4">
+                                        <td colSpan="11" className="text-center py-4">
                                             <div className="spinner-border text-primary" role="status">
                                                 <span className="visually-hidden">Cargando...</span>
                                             </div>
@@ -428,7 +436,7 @@ const ExitPasses = () => {
                                     </tr>
                                 ) : filteredClientsSummary.length === 0 ? (
                                     <tr>
-                                        <td colSpan="10" className="text-center py-4 text-muted">
+                                        <td colSpan="11" className="text-center py-4 text-muted">
                                             No hay pedidos registrados para ningún cliente
                                         </td>
                                     </tr>
@@ -437,6 +445,7 @@ const ExitPasses = () => {
                                         <tr key={client.client_id}>
                                             <td className="fw-bold">{client.client_name}</td>
                                             <td className="text-muted">{client.client_company || '-'}</td>
+                                            <td className="text-muted">{client.vendedor || '-'}</td>
                                             <td className="text-center">
                                                 <span className="badge bg-info">
                                                     {client.total_orders}
@@ -552,6 +561,7 @@ const ExitPasses = () => {
                                     <th>No. Pase</th>
                                     <th>Cliente</th>
                                     <th>Empresa</th>
+                                    <th>Vendedor</th>
                                     <th>Partidas</th>
                                     <th>Piezas</th>
                                     <th>Estado</th>
@@ -587,6 +597,8 @@ const ExitPasses = () => {
                                             onChange={(e) => handleFilterChange('client_company', e.target.value)}
                                         />
                                     </th>
+                                    {/* Filtro de vendedor (solo visual por ahora) */}
+                                    <th className="px-2 pb-2"></th>
                                     <th className="px-2 pb-2"></th>
                                     <th className="px-2 pb-2"></th>
                                     <th className="px-2 pb-2">
@@ -625,7 +637,7 @@ const ExitPasses = () => {
                             <tbody>
                                 {filteredPasses.length === 0 ? (
                                     <tr>
-                                        <td colSpan="9" className="text-center py-4 text-muted">
+                                        <td colSpan="10" className="text-center py-4 text-muted">
                                             No hay pases de salida para el filtro seleccionado
                                         </td>
                                     </tr>
@@ -635,6 +647,8 @@ const ExitPasses = () => {
                                             <td className="fw-bold text-primary">{pass.pass_number}</td>
                                             <td>{pass.client_name}</td>
                                             <td className="text-muted">{pass.client_company || '-'}</td>
+                                            {/* Vendedor asignado al cliente (no quien creó el pase) */}
+                                            <td className="text-muted">{pass.client_seller_name || '-'}</td>
                                             <td className="text-center">
                                                 <span className="badge bg-secondary">{pass.total_items}</span>
                                             </td>

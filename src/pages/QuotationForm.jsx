@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Save, ArrowLeft, Plus, Trash2, List, Calendar, User, Clock, CreditCard, MapPin, Tag, Image as ImageIcon, FileText, X } from 'lucide-react';
+import { Save, ArrowLeft, Plus, Trash2, List, Calendar, User, Clock, CreditCard, MapPin, Tag, Image as ImageIcon, FileText, X, FileSpreadsheet } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
+import { generateQuotationInvoiceExcel } from '../utils/excelGenerator';
 
 const TECHNICAL_NOTE_TEXT = "Esta cotización fue realizada en base a la poca información proporcionada por el cliente, se solicitó apoyo técnico a fábrica sin embargo estimado cliente le pedimos que cualquier duda la hagan antes de emitir la orden de compra, ya que no se aceptan cambios ni devoluciones por esta pieza.";
 
@@ -20,6 +21,37 @@ const QuotationForm = ({ readOnly = false }) => {
     const [showClientList, setShowClientList] = useState(false);
     const [technicalNoteEnabled, setTechnicalNoteEnabled] = useState(false);
 
+    // Menú para descargar la Solicitud de Factura (Excel) eligiendo empresa emisora
+    const [showExcelMenu, setShowExcelMenu] = useState(false);
+    const EMISORAS = [
+        { key: '1', name: 'Refacciones partes y servicios para grúas industriales S.A de C.V' },
+        { key: '2', name: 'Comercializadora RGI S.A de C.V' },
+        { key: '3', name: 'Grupo de Soluciones Repase S.A de C.V' },
+    ];
+
+    const downloadExcel = async (empresaKey) => {
+        const emp = EMISORAS.find(e => e.key === empresaKey);
+        setShowExcelMenu(false);
+        try {
+            const res = await fetch(`${API_URL}/get_quotation/${id}`, { credentials: 'include' });
+            const quotation = await res.json();
+
+            let rfc = 'RFC sin registro en sistema';
+            if (quotation.client_id) {
+                try {
+                    const cRes = await fetch(`${API_URL}/get_client/${quotation.client_id}`, { credentials: 'include' });
+                    const client = await cRes.json();
+                    if (client && client.rfc) rfc = client.rfc;
+                } catch { /* sin RFC */ }
+            }
+
+            await generateQuotationInvoiceExcel({ ...quotation, rfc }, emp ? emp.name : '');
+        } catch (error) {
+            console.error('Error al generar Excel:', error);
+            alert('Error al generar el archivo Excel');
+        }
+    };
+
     // Initial state
     const [formData, setFormData] = useState({
         client_id: '',
@@ -37,6 +69,8 @@ const QuotationForm = ({ readOnly = false }) => {
         payment_terms: '',
         delivery_location: 'SUS INSTALACIONES',
         brand: '',
+        show_brand: true,
+        equipment_data: '',
 
         notes: '',
         status: 'draft',
@@ -167,6 +201,8 @@ const QuotationForm = ({ readOnly = false }) => {
                 payment_terms: data.payment_terms || '',
                 delivery_location: data.delivery_location || 'SUS INSTALACIONES',
                 brand: data.brand || '',
+                show_brand: data.show_brand === undefined ? true : (data.show_brand == 1),
+                equipment_data: data.equipment_data || '',
                 tax_rate: data.tax_rate || 16.00
             });
 
@@ -471,6 +507,45 @@ const QuotationForm = ({ readOnly = false }) => {
                                     <FileText className="me-1" size={16} /> Ver PDF
                                 </button>
                             )}
+                            {id && (
+                                <div className="d-inline-block position-relative me-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowExcelMenu(prev => !prev)}
+                                        className="btn btn-outline-success btn-sm"
+                                    >
+                                        <FileSpreadsheet className="me-1" size={16} /> Solicitud de Factura
+                                    </button>
+                                    {showExcelMenu && (
+                                        <>
+                                            <div
+                                                className="position-fixed top-0 start-0 w-100 h-100"
+                                                style={{ zIndex: 1040 }}
+                                                onClick={() => setShowExcelMenu(false)}
+                                            />
+                                            <div
+                                                className="position-absolute end-0 mt-1 bg-white border rounded shadow"
+                                                style={{ zIndex: 1050, minWidth: '320px' }}
+                                            >
+                                                <div className="px-3 py-2 small text-muted border-bottom">
+                                                    Empresa emisora:
+                                                </div>
+                                                {EMISORAS.map((emp) => (
+                                                    <button
+                                                        key={emp.key}
+                                                        type="button"
+                                                        className="dropdown-item text-wrap py-2 px-3"
+                                                        onClick={() => downloadExcel(emp.key)}
+                                                    >
+                                                        <FileSpreadsheet size={14} className="me-2 text-success" />
+                                                        {emp.name}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            )}
                             {!readOnly && (
                                 <button
                                     type="submit"
@@ -728,6 +803,20 @@ const QuotationForm = ({ readOnly = false }) => {
                                     </select>
                                     <label htmlFor="brand">Marca</label>
                                 </div>
+                                <div className="form-check form-switch mt-1 ms-1">
+                                    <input
+                                        className="form-check-input"
+                                        type="checkbox"
+                                        role="switch"
+                                        id="show_brand"
+                                        checked={!!formData.show_brand}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, show_brand: e.target.checked }))}
+                                        disabled={readOnly}
+                                    />
+                                    <label className="form-check-label small" htmlFor="show_brand">
+                                        Mostrar marca en la cotización
+                                    </label>
+                                </div>
                             </div>
 
                             <div className="col-md-3">
@@ -775,6 +864,25 @@ const QuotationForm = ({ readOnly = false }) => {
                                         readOnly
                                     />
                                     <label>Válida Hasta</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Datos del equipo proporcionado por el cliente */}
+                        <div className="row">
+                            <div className="col-12">
+                                <div className="form-floating mb-3">
+                                    <textarea
+                                        className="form-control"
+                                        id="equipment_data"
+                                        name="equipment_data"
+                                        style={{ height: '90px' }}
+                                        placeholder="Datos del equipo proporcionado por el cliente"
+                                        value={formData.equipment_data}
+                                        onChange={handleChange}
+                                        disabled={readOnly}
+                                    />
+                                    <label htmlFor="equipment_data">Datos del equipo proporcionado por el cliente</label>
                                 </div>
                             </div>
                         </div>
@@ -829,7 +937,7 @@ const QuotationForm = ({ readOnly = false }) => {
                                                         className="form-control form-control-sm text-center fw-bold"
                                                         value={item.quantity}
                                                         onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                                                        min="1"
+                                                        min="0"
                                                         step="0.01"
                                                         readOnly={readOnly}
                                                         required

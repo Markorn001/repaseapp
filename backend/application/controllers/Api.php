@@ -580,10 +580,47 @@ class Api extends CI_Controller {
             ->set_output(json_encode($quotations));
     }
 
+    public function get_quotations_by_part() {
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+        $part_number = $this->input->get('part_number');
+
+        if (empty($part_number)) {
+            $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode([]));
+            return;
+        }
+
+        $quotations = $this->Quotation_model->get_quotations_with_filters(
+            '', $part_number, '', '', '', 1, 9999, $user_id, $user_role
+        );
+
+        $ids = array_map(function($q) { return (int)$q->id; }, $quotations);
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($ids));
+    }
+
     public function get_quotation($id) {
+        // Obtener usuario actual
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+
         $quotation = $this->Quotation_model->get_quotation_by_id($id);
         
         if ($quotation) {
+            // Regla de negocio:
+            // - Rol "vendedor" solo puede ver sus propias cotizaciones
+            if ($user_role === 'vendedor' && $user_id && $quotation->created_by != $user_id) {
+                $this->output
+                    ->set_status_header(403)
+                    ->set_content_type('application/json')
+                    ->set_output(json_encode(['error' => 'No tienes permiso para ver esta cotización']));
+                return;
+            }
+
             // Also fetch items
             $items = $this->Quotation_model->get_quotation_items($id);
             $quotation->items = $items;
@@ -639,6 +676,8 @@ class Api extends CI_Controller {
             'payment_terms' => $data['payment_terms'] ?? 'credito',
             'delivery_location' => $data['delivery_location'] ?? 'SUS INSTALACIONES',
             'brand' => $data['brand'] ?? '',
+            'show_brand' => (isset($data['show_brand']) && !$data['show_brand']) ? 0 : 1,
+            'equipment_data' => $data['equipment_data'] ?? '',
             'notes' => $data['notes'] ?? '',
             'status' => 'draft',
             'created_by' => $this->session->userdata('user_id') ?? 1, // Usuario de la sesión actual
@@ -687,6 +726,8 @@ class Api extends CI_Controller {
             'payment_terms' => $data['payment_terms'] ?? 'credito',
             'delivery_location' => $data['delivery_location'] ?? 'SUS INSTALACIONES',
             'brand' => $data['brand'] ?? '',
+            'show_brand' => (isset($data['show_brand']) && !$data['show_brand']) ? 0 : 1,
+            'equipment_data' => $data['equipment_data'] ?? '',
             'notes' => $data['notes'] ?? '',
             'status' => $data['status'] ?? 'draft',
             'items' => $data['items'] ?? [],
@@ -1040,6 +1081,10 @@ class Api extends CI_Controller {
     }
 
     public function get_order($id) {
+        // Obtener usuario actual
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+
         // Obtener la orden (cotización aprobada)
         $order = $this->Quotation_model->get_quotation_by_id($id);
         
@@ -1048,6 +1093,16 @@ class Api extends CI_Controller {
                 ->set_status_header(404)
                 ->set_content_type('application/json')
                 ->set_output(json_encode(['error' => 'Orden no encontrada']));
+            return;
+        }
+
+        // Regla de negocio:
+        // - Rol "vendedor" solo puede ver sus propios pedidos (órdenes creadas por él)
+        if ($user_role === 'vendedor' && $user_id && $order->created_by != $user_id) {
+            $this->output
+                ->set_status_header(403)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['error' => 'No tienes permiso para ver esta orden']));
             return;
         }
         
@@ -1238,6 +1293,10 @@ class Api extends CI_Controller {
     public function get_inventory() {
         $this->load->model('Inventory_model');
         
+        // Obtener información del usuario actual
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+
         $filters = [
             'status' => $this->input->get('status'),
             'search' => $this->input->get('search'),
@@ -1245,7 +1304,7 @@ class Api extends CI_Controller {
             'date_to' => $this->input->get('date_to')
         ];
         
-        $inventory = $this->Inventory_model->get_all_inventory($filters);
+        $inventory = $this->Inventory_model->get_all_inventory($filters, $user_id, $user_role);
         
         $this->output
             ->set_content_type('application/json')
@@ -1396,8 +1455,12 @@ class Api extends CI_Controller {
      */
     public function get_exit_passes() {
         $this->load->model('Exit_pass_model');
+
+        // Obtener info de usuario actual
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
         
-        $passes = $this->Exit_pass_model->get_all_exit_passes();
+        $passes = $this->Exit_pass_model->get_all_exit_passes($user_id, $user_role);
         
         $this->output
             ->set_content_type('application/json')
@@ -1409,8 +1472,12 @@ class Api extends CI_Controller {
      */
     public function get_exit_pass($id) {
         $this->load->model('Exit_pass_model');
+
+        // Obtener info de usuario actual
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
         
-        $pass = $this->Exit_pass_model->get_exit_pass_by_id($id);
+        $pass = $this->Exit_pass_model->get_exit_pass_by_id($id, $user_id, $user_role);
         
         if ($pass) {
             $pass->items = $this->Exit_pass_model->get_exit_pass_items($id);
@@ -1483,13 +1550,27 @@ class Api extends CI_Controller {
      */
     public function get_clients_inventory_summary() {
         $this->load->model('Inventory_model');
-        
+        $this->load->model('Client_model');
+
+        // Obtener usuario actual (para rol y nombre de vendedor)
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+
+        // Filtro adicional por vendedor (para rol vendedor)
+        $where_condition = '';
+        if ($user_role === 'vendedor' && $user_id) {
+            // Solo considerar clientes asignados a este vendedor
+            $user_id_int = (int) $user_id;
+            $where_condition = " WHERE c.user_id = {$user_id_int} ";
+        }
+
         // Obtener todos los clientes con inventario
         $query = $this->db->query("
             SELECT 
                 c.id as client_id,
                 c.nombre as client_name,
                 c.empresa as client_company,
+                u.username as vendedor,
                 c.shipping_address_1,
                 c.shipping_address_2,
                 COUNT(DISTINCT i.order_number) as total_orders,
@@ -1547,8 +1628,9 @@ class Api extends CI_Controller {
                 
             FROM clients c
             INNER JOIN inventory i ON i.client_id = c.id
-            
-            GROUP BY c.id, c.nombre, c.empresa, c.shipping_address_1, c.shipping_address_2
+            LEFT JOIN users u ON c.user_id = u.id
+            {$where_condition}
+            GROUP BY c.id, c.nombre, c.empresa, u.username, c.shipping_address_1, c.shipping_address_2
             ORDER BY c.nombre ASC
         ");
         
@@ -1655,6 +1737,278 @@ class Api extends CI_Controller {
                 ->set_content_type('application/json')
                 ->set_output(json_encode(['success' => false, 'message' => 'Error al actualizar la nota']));
         }
+    }
+
+    /**
+     * Obtener el remitente configurado para los Pases de Salida.
+     */
+    public function get_exit_pass_sender() {
+        $this->load->model('Settings_model');
+        $sender = $this->Settings_model->get_exit_pass_sender();
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode(['success' => true, 'data' => $sender]));
+    }
+
+    /**
+     * Guardar el remitente de los Pases de Salida (solo admin).
+     */
+    public function save_exit_pass_sender() {
+        $user_role = $this->session->userdata('role');
+        if ($user_role !== 'admin') {
+            $this->output
+                ->set_status_header(403)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => false, 'message' => 'No autorizado']));
+            return;
+        }
+
+        $this->load->model('Settings_model');
+        $data = json_decode($this->input->raw_input_stream, true);
+
+        if (empty($data['company'])) {
+            $this->output
+                ->set_status_header(400)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => false, 'message' => 'El nombre de la empresa es requerido']));
+            return;
+        }
+
+        // Solo guardar los campos esperados
+        $sender = [
+            'company'  => trim($data['company']),
+            'rfc'      => isset($data['rfc']) ? trim($data['rfc']) : '',
+            'address1' => isset($data['address1']) ? trim($data['address1']) : '',
+            'address2' => isset($data['address2']) ? trim($data['address2']) : '',
+            'phone'    => isset($data['phone']) ? trim($data['phone']) : '',
+        ];
+
+        $ok = $this->Settings_model->set('exit_pass_sender', json_encode($sender, JSON_UNESCAPED_UNICODE));
+
+        if ($ok) {
+            $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => true, 'message' => 'Remitente guardado', 'data' => $sender]));
+        } else {
+            $this->output
+                ->set_status_header(500)
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => false, 'message' => 'Error al guardar el remitente']));
+        }
+    }
+
+    // ============================================================
+    //  MIS DOCUMENTOS (documentos de la empresa)
+    // ============================================================
+    private function _company_docs() {
+        return [
+            'fiscal_certificate' => 'Constancia de situación fiscal',
+            'address_proof'      => 'Comprobante de domicilio',
+            'bank_statement'     => 'Estado de cuenta bancaria',
+        ];
+    }
+
+    private function _json_out($data, $status = 200) {
+        $this->output->set_status_header($status)
+            ->set_content_type('application/json')
+            ->set_output(json_encode($data));
+    }
+
+    /** Verifica que el rol actual tenga el permiso indicado; si no, responde 403 y corta. */
+    private function _require_permission($permission_key) {
+        $role = $this->session->userdata('role');
+        if (!$role) {
+            $this->_json_out(['success' => false, 'message' => 'Sin sesión'], 401);
+            exit;
+        }
+        $this->load->model('Permission_model');
+        if (!$this->Permission_model->has_permission($role, $permission_key)) {
+            $this->_json_out(['success' => false, 'message' => 'No tienes permiso para esta acción'], 403);
+            exit;
+        }
+    }
+
+    /** GET: devuelve los 3 slots (con archivo/estatus si existe). */
+    public function company_documents() {
+        $this->_require_permission('mis_documentos');
+        $this->load->helper('url');
+        $docs = $this->_company_docs();
+        $stored = [];
+        foreach ($this->db->get('company_documents')->result() as $row) {
+            $stored[$row->doc_key] = $row;
+        }
+        $base = rtrim(base_url(), '/');
+        $out = [];
+        foreach ($docs as $key => $title) {
+            $row = isset($stored[$key]) ? $stored[$key] : null;
+            $out[] = [
+                'doc_key' => $key,
+                'title' => $title,
+                'uploaded' => $row ? true : false,
+                'file_name' => $row ? $row->file_name : null,
+                'file_url' => ($row && $row->file_path) ? ($base . '/' . $row->file_path) : null,
+                'mime' => $row ? $row->mime : null,
+                'status' => $row ? $row->status : null,
+                'uploaded_at' => $row ? $row->uploaded_at : null,
+            ];
+        }
+        $this->_json_out(['success' => true, 'data' => $out]);
+    }
+
+    /** POST multipart: sube/reemplaza un documento de la empresa. */
+    public function upload_company_document() {
+        $this->_require_permission('mis_documentos_edit');
+        $docs = $this->_company_docs();
+        $doc_key = $this->input->post('doc_key');
+        if (!isset($docs[$doc_key])) {
+            return $this->_json_out(['success' => false, 'message' => 'Documento inválido'], 400);
+        }
+        if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+            return $this->_json_out(['success' => false, 'message' => 'No se recibió el archivo'], 400);
+        }
+
+        $orig = $_FILES['file']['name'];
+        $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+            return $this->_json_out(['success' => false, 'message' => 'Formato no permitido (PDF, JPG, PNG)'], 400);
+        }
+
+        $dir = FCPATH . 'uploads/company/';
+        if (!is_dir($dir)) mkdir($dir, 0775, true);
+        $fname = $doc_key . '_' . time() . '.' . $ext;
+        if (!move_uploaded_file($_FILES['file']['tmp_name'], $dir . $fname)) {
+            return $this->_json_out(['success' => false, 'message' => 'No se pudo guardar el archivo'], 500);
+        }
+
+        $rel = 'uploads/company/' . $fname;
+        $existing = $this->db->where('doc_key', $doc_key)->get('company_documents')->row();
+        $row = [
+            'doc_key' => $doc_key,
+            'title' => $docs[$doc_key],
+            'file_name' => $orig,
+            'file_path' => $rel,
+            'mime' => isset($_FILES['file']['type']) ? $_FILES['file']['type'] : '',
+            'status' => 'approved',
+            'uploaded_by' => $this->session->userdata('user_id'),
+            'uploaded_at' => date('Y-m-d H:i:s'),
+        ];
+        if ($existing) {
+            if ($existing->file_path && is_file(FCPATH . $existing->file_path)) @unlink(FCPATH . $existing->file_path);
+            $this->db->where('doc_key', $doc_key)->update('company_documents', $row);
+        } else {
+            $this->db->insert('company_documents', $row);
+        }
+        $this->_json_out(['success' => true]);
+    }
+
+    /** POST: cambia el estatus. */
+    public function set_company_document_status() {
+        $this->_require_permission('mis_documentos_edit');
+        $data = json_decode(file_get_contents('php://input'), true);
+        $doc_key = isset($data['doc_key']) ? $data['doc_key'] : '';
+        $status = isset($data['status']) ? $data['status'] : '';
+        $docs = $this->_company_docs();
+        if (!isset($docs[$doc_key]) || !in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            return $this->_json_out(['success' => false, 'message' => 'Datos inválidos'], 400);
+        }
+        $this->db->where('doc_key', $doc_key)->update('company_documents', ['status' => $status]);
+        $this->_json_out(['success' => true]);
+    }
+
+    /** DELETE: elimina un documento de la empresa. */
+    public function delete_company_document($doc_key) {
+        $this->_require_permission('mis_documentos_edit');
+        $row = $this->db->where('doc_key', $doc_key)->get('company_documents')->row();
+        if ($row) {
+            if ($row->file_path && is_file(FCPATH . $row->file_path)) @unlink(FCPATH . $row->file_path);
+            $this->db->where('doc_key', $doc_key)->delete('company_documents');
+        }
+        $this->_json_out(['success' => true]);
+    }
+
+    // ============================================================
+    //  OTROS DOCUMENTOS (varios, en tabla)
+    // ============================================================
+    /** GET: lista todos los "otros documentos". */
+    public function other_documents() {
+        $this->_require_permission('mis_documentos');
+        $this->load->helper('url');
+        $base = rtrim(base_url(), '/');
+        $this->db->order_by('id', 'DESC');
+        $rows = $this->db->get('other_documents')->result();
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                'id' => $r->id,
+                'title' => $r->title,
+                'file_name' => $r->file_name,
+                'file_url' => $r->file_path ? ($base . '/' . $r->file_path) : null,
+                'mime' => $r->mime,
+                'created_at' => $r->created_at,
+            ];
+        }
+        $this->_json_out(['success' => true, 'data' => $out]);
+    }
+
+    /** POST multipart: agrega un documento nuevo, o reemplaza uno existente (si viene id). */
+    public function upload_other_document() {
+        $this->_require_permission('mis_documentos_edit');
+        $id = (int) $this->input->post('id');
+        $title = trim((string) $this->input->post('title'));
+
+        if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+            return $this->_json_out(['success' => false, 'message' => 'No se recibió el archivo'], 400);
+        }
+        $orig = $_FILES['file']['name'];
+        $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx'], true)) {
+            return $this->_json_out(['success' => false, 'message' => 'Formato no permitido'], 400);
+        }
+        if ($id <= 0 && $title === '') {
+            return $this->_json_out(['success' => false, 'message' => 'El nombre del documento es requerido'], 400);
+        }
+
+        $dir = FCPATH . 'uploads/other/';
+        if (!is_dir($dir)) mkdir($dir, 0775, true);
+        $fname = 'other_' . time() . '_' . mt_rand(100, 999) . '.' . $ext;
+        if (!move_uploaded_file($_FILES['file']['tmp_name'], $dir . $fname)) {
+            return $this->_json_out(['success' => false, 'message' => 'No se pudo guardar el archivo'], 500);
+        }
+        $rel = 'uploads/other/' . $fname;
+        $mime = isset($_FILES['file']['type']) ? $_FILES['file']['type'] : '';
+
+        if ($id > 0) {
+            // Reemplazar archivo de un registro existente
+            $existing = $this->db->where('id', $id)->get('other_documents')->row();
+            if ($existing) {
+                if ($existing->file_path && is_file(FCPATH . $existing->file_path)) @unlink(FCPATH . $existing->file_path);
+                $upd = ['file_name' => $orig, 'file_path' => $rel, 'mime' => $mime];
+                if ($title !== '') $upd['title'] = $title;
+                $this->db->where('id', $id)->update('other_documents', $upd);
+            }
+        } else {
+            $this->db->insert('other_documents', [
+                'title' => $title,
+                'file_name' => $orig,
+                'file_path' => $rel,
+                'mime' => $mime,
+                'uploaded_by' => $this->session->userdata('user_id'),
+            ]);
+            $id = $this->db->insert_id();
+        }
+        $this->_json_out(['success' => true, 'id' => $id]);
+    }
+
+    /** DELETE: elimina un "otro documento". */
+    public function delete_other_document($id) {
+        $this->_require_permission('mis_documentos_edit');
+        $row = $this->db->where('id', (int) $id)->get('other_documents')->row();
+        if ($row) {
+            if ($row->file_path && is_file(FCPATH . $row->file_path)) @unlink(FCPATH . $row->file_path);
+            $this->db->where('id', (int) $id)->delete('other_documents');
+        }
+        $this->_json_out(['success' => true]);
     }
 
 }

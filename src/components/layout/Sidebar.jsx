@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, ShoppingCart, FileText, Package, Package2, Truck, Settings, Tag, ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Users, ShoppingCart, FileText, Package, Package2, Truck, Settings, Tag, ChevronDown, ChevronUp, BookOpen, FolderArchive } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { hasPermission, fetchMyPermissions } from '../../utils/permissions';
 import { BASE_URL } from '../../config';
@@ -135,6 +135,17 @@ const Sidebar = () => {
                         </div>
                     )}
                 </div>
+
+                {/* Mis Documentos (documentos de la empresa) */}
+                {user?.role && hasPermission(user.role, 'mis_documentos') && (
+                    <NavLink
+                        to="/mis-documentos"
+                        className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                    >
+                        <FolderArchive size={20} />
+                        <span>Mis Documentos</span>
+                    </NavLink>
+                )}
             </nav>
 
             <div className="sidebar-footer">

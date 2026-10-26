@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Trash2, CheckCircle, RefreshCw, Users, Shield } from 'lucide-react';
+import { AlertTriangle, Trash2, CheckCircle, RefreshCw, Users, Shield, Truck } from 'lucide-react';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 
@@ -24,6 +24,8 @@ const Settings = () => {
             brands: true,
             clients: true,
             suppliers: true,
+            mis_documentos: true,
+            mis_documentos_edit: true,
             settings: true
         },
         supervisor: {
@@ -35,6 +37,8 @@ const Settings = () => {
             brands: true,
             clients: true,
             suppliers: true,
+            mis_documentos: true,
+            mis_documentos_edit: true,
             settings: false
         },
         vendedor: {
@@ -46,11 +50,82 @@ const Settings = () => {
             brands: false,
             clients: true,
             suppliers: false,
+            mis_documentos: true,
+            mis_documentos_edit: false,
             settings: false
         }
     });
 
     const [permissionsChanged, setPermissionsChanged] = useState(false);
+
+    // Remitente de Pases de Salida (configuración global)
+    const [sender, setSender] = useState({ company: '', rfc: '', address1: '', address2: '', phone: '' });
+    const [senderLoading, setSenderLoading] = useState(false);
+    const [senderSaving, setSenderSaving] = useState(false);
+
+    useEffect(() => {
+        const fetchSender = async () => {
+            setSenderLoading(true);
+            try {
+                const response = await fetch(`${API_URL}/get_exit_pass_sender`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success && result.data) {
+                        setSender({
+                            company: result.data.company || '',
+                            rfc: result.data.rfc || '',
+                            address1: result.data.address1 || '',
+                            address2: result.data.address2 || '',
+                            phone: result.data.phone || ''
+                        });
+                    }
+                }
+            } catch (error) {
+                console.error('Error al cargar remitente:', error);
+            } finally {
+                setSenderLoading(false);
+            }
+        };
+        fetchSender();
+    }, []);
+
+    const handleSenderChange = (field, value) => {
+        setSender(prev => ({ ...prev, [field]: value }));
+    };
+
+    const handleSaveSender = async () => {
+        if (!sender.company.trim()) {
+            setErrorMessage('El nombre de la empresa del remitente es requerido.');
+            return;
+        }
+        setSenderSaving(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+            const response = await fetch(`${API_URL}/save_exit_pass_sender`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(sender)
+            });
+            const result = await response.json();
+            if (response.ok && result.success) {
+                setSuccessMessage('Remitente de pases de salida guardado correctamente. Se aplicará en los próximos PDFs.');
+                setTimeout(() => setSuccessMessage(''), 5000);
+            } else {
+                setErrorMessage(result.message || 'Error al guardar el remitente.');
+            }
+        } catch (error) {
+            console.error('Error saving sender:', error);
+            setErrorMessage('Error de conexión con el servidor al guardar el remitente.');
+        } finally {
+            setSenderSaving(false);
+        }
+    };
 
     // Cargar permisos desde la API al montar el componente
     useEffect(() => {
@@ -394,6 +469,32 @@ const Settings = () => {
                                                 />
                                             </td>
                                         </tr>
+                                        <tr>
+                                            <td><strong>Mis Documentos</strong></td>
+                                            {['admin', 'supervisor', 'vendedor'].map((role) => (
+                                                <td className="text-center" key={role}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={!!permissions[role].mis_documentos}
+                                                        onChange={() => handlePermissionChange(role, 'mis_documentos')}
+                                                        className="form-check-input"
+                                                    />
+                                                </td>
+                                            ))}
+                                        </tr>
+                                        <tr>
+                                            <td className="ps-4">↳ Reemplazar / editar documentos</td>
+                                            {['admin', 'supervisor', 'vendedor'].map((role) => (
+                                                <td className="text-center" key={role}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={!!permissions[role].mis_documentos_edit}
+                                                        onChange={() => handlePermissionChange(role, 'mis_documentos_edit')}
+                                                        className="form-check-input"
+                                                    />
+                                                </td>
+                                            ))}
+                                        </tr>
                                         <tr className="table-active">
                                             <td><strong>Catálogos</strong></td>
                                             <td colSpan="3" className="text-center text-muted"><em>Ver sub-secciones</em></td>
@@ -529,6 +630,103 @@ const Settings = () => {
                                     Guardar Cambios
                                 </button>
                             </div>
+                        </div>
+                    </div>
+
+                    {/* Remitente de Pases de Salida */}
+                    <div className="card shadow mb-4">
+                        <div className="card-header py-3">
+                            <h6 className="m-0 font-weight-bold text-primary d-flex align-items-center">
+                                <Truck className="me-2" size={20} />
+                                Remitente de Pases de Salida
+                            </h6>
+                        </div>
+                        <div className="card-body">
+                            <p className="mb-4 text-muted">
+                                Estos datos aparecen como <strong>REMITENTE</strong> en el PDF de todos los pases de salida.
+                            </p>
+
+                            {senderLoading ? (
+                                <div className="text-center py-3 text-muted">
+                                    <span className="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    Cargando...
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="row g-3">
+                                        <div className="col-md-8">
+                                            <label className="form-label">Empresa <span className="text-danger">*</span></label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                value={sender.company}
+                                                onChange={(e) => handleSenderChange('company', e.target.value)}
+                                                placeholder="Nombre de la empresa"
+                                            />
+                                        </div>
+                                        <div className="col-md-4">
+                                            <label className="form-label">RFC</label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                value={sender.rfc}
+                                                onChange={(e) => handleSenderChange('rfc', e.target.value)}
+                                                placeholder="RFC"
+                                            />
+                                        </div>
+                                        <div className="col-12">
+                                            <label className="form-label">Dirección (línea 1)</label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                value={sender.address1}
+                                                onChange={(e) => handleSenderChange('address1', e.target.value)}
+                                                placeholder="Calle, número, colonia"
+                                            />
+                                        </div>
+                                        <div className="col-md-8">
+                                            <label className="form-label">Dirección (línea 2)</label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                value={sender.address2}
+                                                onChange={(e) => handleSenderChange('address2', e.target.value)}
+                                                placeholder="Ciudad, estado, país, CP"
+                                            />
+                                        </div>
+                                        <div className="col-md-4">
+                                            <label className="form-label">Teléfono</label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                value={sender.phone}
+                                                onChange={(e) => handleSenderChange('phone', e.target.value)}
+                                                placeholder="Teléfono"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="d-flex justify-content-end mt-3">
+                                        <button
+                                            className="btn btn-success"
+                                            onClick={handleSaveSender}
+                                            disabled={senderSaving}
+                                        >
+                                            {senderSaving ? (
+                                                <>
+                                                    <span className="spinner-border spinner-border-sm me-2" role="status"></span>
+                                                    Guardando...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <CheckCircle size={18} className="me-2" />
+                                                    Guardar Remitente
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
 

@@ -122,11 +122,19 @@
     <div style="margin-bottom: 20px; background-color: #f8f9fa; padding: 15px; border-left: 4px solid #007bff;">
         <div class="info-title" style="color: #007bff;">REMITENTE</div>
         <div class="info-content">
-            <strong>Refacciones Partes y Servicios para Grúas Industriales</strong><br>
-            <strong>RFC:</strong> RPS120125LT7<br>
-            Calle San Jerónimo 207 interior 4, Colonia Tlaltenango<br>
-            Cuernavaca, Morelos, México CP: 62170<br>
-            <strong>Tel:</strong> 777 365 3336
+            <strong><?php echo htmlspecialchars($sender['company']); ?></strong><br>
+            <?php if (!empty($sender['rfc'])): ?>
+                <strong>RFC:</strong> <?php echo htmlspecialchars($sender['rfc']); ?><br>
+            <?php endif; ?>
+            <?php if (!empty($sender['address1'])): ?>
+                <?php echo htmlspecialchars($sender['address1']); ?><br>
+            <?php endif; ?>
+            <?php if (!empty($sender['address2'])): ?>
+                <?php echo htmlspecialchars($sender['address2']); ?><br>
+            <?php endif; ?>
+            <?php if (!empty($sender['phone'])): ?>
+                <strong>Tel:</strong> <?php echo htmlspecialchars($sender['phone']); ?>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -134,7 +142,7 @@
         <div class="info-box">
             <div class="info-title">DESTINATARIO</div>
             <div class="info-content">
-                <strong><?php echo $pass->client_name; ?></strong><br>
+                
                 <?php if($pass->client_company): ?>
                     <?php echo $pass->client_company; ?><br>
                 <?php endif; ?>
@@ -217,20 +225,7 @@
         </tfoot>
     </table>
 
-    <div class="footer">
-        <div class="signature-box">
-            ENTREGADO POR<br>
-            <br><br>
-            __________________________<br>
-            <small><?php echo isset($pass->created_by_name) ? $pass->created_by_name : 'Firma de Almacén'; ?></small>
-        </div>
-        <div class="signature-box">
-            RECIBIDO POR<br>
-            <br><br>
-            __________________________<br>
-            <small>Nombre y Firma del Cliente</small>
-        </div>
-    </div>
+  
     
     <div class="no-print" style="position: fixed; bottom: 20px; right: 20px;">
         <button onclick="window.print()" style="padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px;">

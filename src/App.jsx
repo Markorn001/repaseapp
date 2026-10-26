@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/layout/Layout';
 import Dashboard from './pages/Dashboard';
+import MyDocuments from './pages/MyDocuments';
 import Suppliers from './pages/Suppliers';
 import SupplierForm from './pages/SupplierForm';
 import Brands from './pages/Brands';
@@ -69,6 +70,8 @@ function App() {
             <Route path="inventory" element={<Inventory />} />
 
             <Route path="exit-passes" element={<ExitPasses />} />
+
+            <Route path="mis-documentos" element={<MyDocuments />} />
 
             <Route path="settings" element={<Settings />} />
 

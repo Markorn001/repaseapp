@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Edit, FileText, Calendar, User, Package, Download, StickyNote } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
@@ -33,7 +33,9 @@ const Orders = () => {
             if (filters.date_from) params.append('date_from', filters.date_from);
             if (filters.date_to) params.append('date_to', filters.date_to);
 
-            const response = await fetch(`${API_URL}/get_orders?${params.toString()}`);
+            const response = await fetch(`${API_URL}/get_orders?${params.toString()}`, {
+                credentials: 'include',
+            });
             const data = await response.json();
             setOrders(data);
         } catch (error) {
@@ -69,6 +71,7 @@ const Orders = () => {
             const response = await fetch(`${API_URL}/update_internal_note/${noteData.id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({ internal_notes: noteData.content })
             });
             const data = await response.json();
@@ -113,7 +116,9 @@ const Orders = () => {
     const downloadExcel = async (orderId) => {
         try {
             // Obtener los datos completos de la orden
-            const response = await fetch(`${API_URL}/get_order/${orderId}`);
+            const response = await fetch(`${API_URL}/get_order/${orderId}`, {
+                credentials: 'include',
+            });
             const order = await response.json();
 
             if (order.error) {

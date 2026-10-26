@@ -9,7 +9,7 @@ class Inventory_model extends CI_Model {
     }
 
     // Obtener todo el inventario
-    public function get_all_inventory($filters = []) {
+    public function get_all_inventory($filters = [], $user_id = null, $user_role = null) {
         $this->db->select('inventory.*, 
                           clients.nombre as client_name, 
                           suppliers.company_name as supplier_name,
@@ -23,6 +23,11 @@ class Inventory_model extends CI_Model {
         $this->db->join('clients', 'clients.id = inventory.client_id', 'left');
         $this->db->join('suppliers', 'suppliers.id = inventory.supplier_id', 'left');
         $this->db->join('users', 'users.id = inventory.created_by', 'left');
+        
+        // Si el usuario es vendedor, solo ver items creados por él
+        if ($user_role === 'vendedor' && $user_id) {
+            $this->db->where('inventory.created_by', $user_id);
+        }
         
         // Aplicar filtros
         if (!empty($filters['status'])) {

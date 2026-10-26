@@ -111,6 +111,8 @@ const getDefaultPermissions = (role = 'vendedor') => {
             brands: true,
             clients: true,
             suppliers: true,
+            mis_documentos: true,
+            mis_documentos_edit: true,
             settings: true
         },
         supervisor: {
@@ -122,6 +124,8 @@ const getDefaultPermissions = (role = 'vendedor') => {
             brands: true,
             clients: true,
             suppliers: true,
+            mis_documentos: true,
+            mis_documentos_edit: true,
             settings: false
         },
         vendedor: {
@@ -133,6 +137,8 @@ const getDefaultPermissions = (role = 'vendedor') => {
             brands: false,
             clients: true,
             suppliers: false,
+            mis_documentos: true,
+            mis_documentos_edit: false,
             settings: false
         }
     };

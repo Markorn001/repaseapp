@@ -10,7 +10,7 @@ class Client_model extends CI_Model {
 
     // Obtener todos los clientes (solo para administradores)
     public function get_all_clients() {
-        $this->db->select('c.id, c.nombre, c.empresa, c.contacto, c.email, c.origen, c.observaciones, c.shipping_address_1, c.shipping_address_2, c.preferred_shipping_address, c.status, c.credit_authorized, c.credit_amount, c.credit_authorized_by, c.credit_authorized_at, c.created_at, c.updated_at, u.username as vendedor, auth.username as credit_authorized_by_name');
+        $this->db->select('c.id, c.nombre, c.empresa, c.rfc, c.contacto, c.email, c.origen, c.observaciones, c.shipping_address_1, c.shipping_address_2, c.preferred_shipping_address, c.status, c.credit_authorized, c.credit_amount, c.credit_authorized_by, c.credit_authorized_at, c.created_at, c.updated_at, u.username as vendedor, auth.username as credit_authorized_by_name');
         $this->db->from('clients c');
         $this->db->join('users u', 'c.user_id = u.id', 'left');
         $this->db->join('users auth', 'c.credit_authorized_by = auth.id', 'left');
@@ -21,7 +21,7 @@ class Client_model extends CI_Model {
 
     // Obtener clientes por vendedor
     public function get_clients_by_user($user_id) {
-        $this->db->select('c.id, c.nombre, c.empresa, c.contacto, c.email, c.origen, c.observaciones, c.shipping_address_1, c.shipping_address_2, c.preferred_shipping_address, c.status, c.credit_authorized, c.credit_amount, c.credit_authorized_by, c.credit_authorized_at, c.created_at, c.updated_at, u.username as vendedor');
+        $this->db->select('c.id, c.nombre, c.empresa, c.rfc, c.contacto, c.email, c.origen, c.observaciones, c.shipping_address_1, c.shipping_address_2, c.preferred_shipping_address, c.status, c.credit_authorized, c.credit_amount, c.credit_authorized_by, c.credit_authorized_at, c.created_at, c.updated_at, u.username as vendedor');
         $this->db->from('clients c');
         $this->db->join('users u', 'c.user_id = u.id', 'left');
         $this->db->where('c.user_id', $user_id);

@@ -160,6 +160,8 @@ class Permission_model extends CI_Model {
             ['role' => 'admin', 'permission_key' => 'brands', 'has_access' => 1],
             ['role' => 'admin', 'permission_key' => 'clients', 'has_access' => 1],
             ['role' => 'admin', 'permission_key' => 'suppliers', 'has_access' => 1],
+            ['role' => 'admin', 'permission_key' => 'mis_documentos', 'has_access' => 1],
+            ['role' => 'admin', 'permission_key' => 'mis_documentos_edit', 'has_access' => 1],
             ['role' => 'admin', 'permission_key' => 'settings', 'has_access' => 1],
 
             // Supervisor - casi todo excepto settings
@@ -171,6 +173,8 @@ class Permission_model extends CI_Model {
             ['role' => 'supervisor', 'permission_key' => 'brands', 'has_access' => 1],
             ['role' => 'supervisor', 'permission_key' => 'clients', 'has_access' => 1],
             ['role' => 'supervisor', 'permission_key' => 'suppliers', 'has_access' => 1],
+            ['role' => 'supervisor', 'permission_key' => 'mis_documentos', 'has_access' => 1],
+            ['role' => 'supervisor', 'permission_key' => 'mis_documentos_edit', 'has_access' => 1],
             ['role' => 'supervisor', 'permission_key' => 'settings', 'has_access' => 0],
 
             // Vendedor - limitado
@@ -182,6 +186,8 @@ class Permission_model extends CI_Model {
             ['role' => 'vendedor', 'permission_key' => 'brands', 'has_access' => 0],
             ['role' => 'vendedor', 'permission_key' => 'clients', 'has_access' => 1],
             ['role' => 'vendedor', 'permission_key' => 'suppliers', 'has_access' => 0],
+            ['role' => 'vendedor', 'permission_key' => 'mis_documentos', 'has_access' => 1],
+            ['role' => 'vendedor', 'permission_key' => 'mis_documentos_edit', 'has_access' => 0],
             ['role' => 'vendedor', 'permission_key' => 'settings', 'has_access' => 0],
         ];
 
