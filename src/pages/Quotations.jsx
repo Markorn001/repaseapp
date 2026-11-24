@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Eye, Edit, Trash2, FileText, Calendar, User, StickyNote, Search, X, FileSpreadsheet } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
+import ClientLink from '../components/common/ClientLink';
 import ReactPaginate from 'react-paginate';
 import { generateQuotationInvoiceExcel } from '../utils/excelGenerator';
 
@@ -570,7 +571,7 @@ const Quotations = () => {
                                                     {quotation.quotation_number}
                                                 </td>
                                                 <td className="px-4">
-                                                    <div className="fw-bold">{quotation.client_name}</div>
+                                                    <div className="fw-bold"><ClientLink clientId={quotation.client_id}>{quotation.client_name}</ClientLink></div>
                                                     {quotation.client_company && (
                                                         <div className="text-muted small">
                                                             {quotation.client_company}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Package } from 'lucide-react';
 import { API_URL } from '../config';
+import ClientLink from '../components/common/ClientLink';
 
 const OrderEdit = () => {
     const navigate = useNavigate();
@@ -186,7 +187,7 @@ const OrderEdit = () => {
                     <div className="card-body">
                         <div className="row">
                             <div className="col-md-6">
-                                <p><strong>Cliente:</strong> {order.client_name}</p>
+                                <p><strong>Cliente:</strong> <ClientLink clientId={order.client_id} newTab>{order.client_name}</ClientLink></p>
                                 {order.client_company && <p><strong>Empresa:</strong> {order.client_company}</p>}
                             </div>
                             <div className="col-md-6">

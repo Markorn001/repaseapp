@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Eye, Edit, Trash2, Mail, User, Building, FileSpreadsheet } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, Mail, User, Building, FileSpreadsheet, Phone, Truck, Users } from 'lucide-react';
 import { API_URL } from '../config';
 import ReactPaginate from 'react-paginate';
 import { generateClientsExcel } from '../utils/excelGenerator';
@@ -10,6 +10,8 @@ const Clients = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
     const isAdmin = user?.role === 'admin';
+    // Solo admin y vendedores asignados editan (el vendedor solo ve sus clientes asignados)
+    const canEdit = isAdmin || user?.role === 'vendedor';
     const [clients, setClients] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -62,10 +64,11 @@ const Clients = () => {
         }
     };
 
-    const filteredClients = clients.filter(client =>
-        client.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (client.empresa && client.empresa.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
+    const filteredClients = clients.filter(client => {
+        const q = searchTerm.toLowerCase();
+        return [client.nombre, client.empresa, client.email, client.tipo_cliente, client.vendedores, client.rfc]
+            .some(v => (v || '').toLowerCase().includes(q));
+    });
 
     // Pagination calculations
     const indexOfLastItem = currentPage * itemsPerPage;
@@ -127,11 +130,11 @@ const Clients = () => {
                             <thead className="table-light">
                                 <tr>
                                     <th className="py-3 px-4">ID</th>
-                                    <th className="py-3 px-4">Nombre / Empresa</th>
-                                    <th className="py-3 px-4">Contacto</th>
-                                    <th className="py-3 px-4">Email</th>
-                                    <th className="py-3 px-4">Asesor</th>
-                                    <th className="py-3 px-4">Origen</th>
+                                    <th className="py-3 px-4">Empresa / Contacto principal</th>
+                                    <th className="py-3 px-4">Tipo</th>
+                                    <th className="py-3 px-4">Teléfono / Email</th>
+                                    <th className="py-3 px-4">Vendedores</th>
+                                    <th className="py-3 px-4">Condiciones</th>
                                     <th className="py-3 px-4">Estado</th>
                                     <th className="py-3 px-4 text-center">Acciones</th>
                                 </tr>
@@ -156,35 +159,37 @@ const Clients = () => {
                                     currentItems.map((client) => (
                                         <tr key={client.id}>
                                             <td className="px-4 fw-bold">#{client.id}</td>
-                                            <td className="px-4">
-                                                <div className="fw-bold">{client.nombre}</div>
-                                                {client.empresa && (
-                                                    <div className="text-muted small d-flex align-items-center gap-1">
-                                                        <Building size={12} /> {client.empresa}
-                                                    </div>
-                                                )}
+                                            <td className="px-4" role="button" onClick={() => navigate(`/clients/view/${client.id}`)}>
+                                                <div className="fw-bold d-flex align-items-center gap-1">
+                                                    <Building size={14} /> {client.empresa || client.nombre}
+                                                </div>
+                                                <div className="text-muted small d-flex align-items-center gap-1">
+                                                    <User size={12} /> {client.nombre}
+                                                    {client.total_contactos > 1 && <span className="badge bg-light text-dark border ms-1">+{client.total_contactos - 1} contactos</span>}
+                                                </div>
                                             </td>
-                                            <td className="px-4 small">{client.contacto || '-'}</td>
+                                            <td className="px-4 small">{client.tipo_cliente || <span className="text-muted">-</span>}</td>
                                             <td className="px-4 small">
+                                                {client.contacto && <div className="d-flex align-items-center gap-1"><Phone size={12} /> {client.contacto}</div>}
                                                 {client.email && (
                                                     <div className="d-flex align-items-center gap-1 text-primary">
-                                                        <Mail size={14} /> {client.email}
+                                                        <Mail size={12} /> {client.email}
                                                     </div>
                                                 )}
                                             </td>
                                             <td className="px-4 small">
-                                                {client.vendedor ? (
+                                                {client.vendedores ? (
                                                     <div className="d-flex align-items-center gap-1 text-secondary">
-                                                        <User size={14} /> {client.vendedor}
+                                                        <Users size={14} className="flex-shrink-0" /> {client.vendedores}
                                                     </div>
                                                 ) : (
                                                     <span className="text-muted">-</span>
                                                 )}
                                             </td>
                                             <td className="px-4 small">
-                                                <span className="badge bg-light text-dark border">
-                                                    {client.origen}
-                                                </span>
+                                                {client.credit_authorized == 1 && <span className="badge bg-success-subtle text-success-emphasis me-1">Crédito</span>}
+                                                {client.flete_autorizado == 1 && <span className="badge bg-info-subtle text-info-emphasis"><Truck size={11} className="me-1" />Flete</span>}
+                                                {client.credit_authorized != 1 && client.flete_autorizado != 1 && <span className="text-muted">-</span>}
                                             </td>
                                             <td className="px-4">
                                                 <span className={`badge rounded-pill ${client.status === 'active' ? 'bg-success' : 'bg-danger'}`}>
@@ -195,25 +200,29 @@ const Clients = () => {
                                                 <div className="btn-group btn-group-sm">
                                                     <button
                                                         className="btn btn-outline-info"
-                                                        title="Ver Detalle"
+                                                        title="Ver ficha"
                                                         onClick={() => navigate(`/clients/view/${client.id}`)}
                                                     >
                                                         <Eye size={16} />
                                                     </button>
-                                                    <button
-                                                        className="btn btn-outline-warning"
-                                                        title="Editar"
-                                                        onClick={() => navigate(`/clients/edit/${client.id}`)}
-                                                    >
-                                                        <Edit size={16} />
-                                                    </button>
-                                                    <button
-                                                        className="btn btn-outline-danger"
-                                                        title="Eliminar"
-                                                        onClick={() => handleDelete(client.id)}
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
+                                                    {canEdit && (
+                                                        <button
+                                                            className="btn btn-outline-warning"
+                                                            title="Editar"
+                                                            onClick={() => navigate(`/clients/edit/${client.id}`)}
+                                                        >
+                                                            <Edit size={16} />
+                                                        </button>
+                                                    )}
+                                                    {user?.role !== 'vendedor' && (
+                                                        <button
+                                                            className="btn btn-outline-danger"
+                                                            title="Eliminar"
+                                                            onClick={() => handleDelete(client.id)}
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>

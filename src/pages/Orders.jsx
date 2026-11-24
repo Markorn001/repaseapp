@@ -1,10 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Edit, FileText, Calendar, User, Package, Download, StickyNote } from 'lucide-react';
+import { Eye, Edit, FileText, Calendar, User, Package, Download, StickyNote, Truck } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
+import ClientLink from '../components/common/ClientLink';
 import ReactPaginate from 'react-paginate';
 
 import { generateProfessionalOrderExcel } from '../utils/excelGenerator';
+
+const DELIVERY_STATUS = {
+    pending: { label: 'Pendiente', badge: 'bg-warning-subtle text-warning-emphasis' },
+    in_process: { label: 'En proceso', badge: 'bg-info-subtle text-info-emphasis' },
+    delivered: { label: 'Entregada', badge: 'bg-success-subtle text-success-emphasis' },
+};
 
 const Orders = () => {
     const navigate = useNavigate();
@@ -14,8 +21,13 @@ const Orders = () => {
         search: '',
         order_type: '',
         date_from: '',
-        date_to: ''
+        date_to: '',
+        delivery_status: 'active'
     });
+
+    // Modal "Dar salida": pide el número de orden y la marca como entregada
+    const [exitModal, setExitModal] = useState(null); // null = cerrado; { order_number }
+    const [savingExit, setSavingExit] = useState(false);
 
     // Modal state for internal notes
     const [showNoteModal, setShowNoteModal] = useState(false);
@@ -32,6 +44,7 @@ const Orders = () => {
             if (filters.order_type) params.append('order_type', filters.order_type);
             if (filters.date_from) params.append('date_from', filters.date_from);
             if (filters.date_to) params.append('date_to', filters.date_to);
+            if (filters.delivery_status) params.append('delivery_status', filters.delivery_status);
 
             const response = await fetch(`${API_URL}/get_orders?${params.toString()}`, {
                 credentials: 'include',
@@ -52,7 +65,49 @@ const Orders = () => {
     const handleSearch = () => {
         setLoading(true);
         fetchOrders();
-        fetchOrders();
+    };
+
+    const updateDeliveryStatus = async (orderNumber, status) => {
+        const response = await fetch(`${API_URL}/set_order_delivery_status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ order_number: orderNumber, status })
+        });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.message || 'Error al actualizar');
+        // En la vista de activas, las entregadas desaparecen de la lista
+        setOrders(prev => {
+            const updated = prev.map(o => o.order_number === orderNumber ? { ...o, delivery_status: status } : o);
+            if (filters.delivery_status === 'active' && status === 'delivered') return updated.filter(o => o.order_number !== orderNumber);
+            if (!['active', 'all', ''].includes(filters.delivery_status) && filters.delivery_status !== status) return updated.filter(o => o.order_number !== orderNumber);
+            return updated;
+        });
+        return data;
+    };
+
+    const handleConfirmExit = async (e) => {
+        e.preventDefault();
+        const orderNumber = (exitModal?.order_number || '').trim();
+        if (!orderNumber) return;
+        setSavingExit(true);
+        try {
+            const data = await updateDeliveryStatus(orderNumber, 'delivered');
+            setExitModal(null);
+            alert(data.message);
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSavingExit(false);
+        }
+    };
+
+    const handleStatusChange = async (order, status) => {
+        try {
+            await updateDeliveryStatus(order.order_number, status);
+        } catch (error) {
+            alert(error.message);
+        }
     };
 
     const openNoteModal = (order) => {
@@ -143,6 +198,10 @@ const Orders = () => {
                     <h1 className="h3 mb-0 text-gray-800">Solicitudes de Compra</h1>
                     <p className="text-muted mb-0">Gestiona las solicitudes de compra (cotizaciones aprobadas)</p>
                 </div>
+                <button className="btn btn-primary" onClick={() => setExitModal({ order_number: '' })}>
+                    <Truck size={18} className="me-2" />
+                    Dar salida
+                </button>
             </div>
 
             {/* Filtros */}
@@ -155,6 +214,20 @@ const Orders = () => {
                 </div>
                 <div className="card-body">
                     <div className="row g-3">
+                        <div className="col-md-2">
+                            <label className="form-label">Estatus</label>
+                            <select
+                                className="form-select"
+                                value={filters.delivery_status}
+                                onChange={(e) => handleFilterChange('delivery_status', e.target.value)}
+                            >
+                                <option value="active">Activas (pendientes y en proceso)</option>
+                                <option value="pending">Pendientes</option>
+                                <option value="in_process">En proceso</option>
+                                <option value="delivered">Entregadas</option>
+                                <option value="all">Todas</option>
+                            </select>
+                        </div>
                         <div className="col-md-3">
                             <label className="form-label">Búsqueda General</label>
                             <input
@@ -195,7 +268,7 @@ const Orders = () => {
                                 onChange={(e) => handleFilterChange('date_to', e.target.value)}
                             />
                         </div>
-                        <div className="col-md-3 d-flex align-items-end">
+                        <div className="col-md-1 d-flex align-items-end">
                             <button className="btn btn-primary w-100" onClick={handleSearch}>
                                 <i className="fas fa-search me-2"></i>
                                 Buscar
@@ -226,13 +299,14 @@ const Orders = () => {
                                     <th className="py-3 px-4">Total Cliente</th>
                                     <th className="py-3 px-4">Total Proveedor</th>
                                     <th className="py-3 px-4">Creado por</th>
+                                    <th className="py-3 px-4">Estatus</th>
                                     <th className="py-3 px-4 text-center">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan="9" className="text-center py-5 text-muted">
+                                        <td colSpan="11" className="text-center py-5 text-muted">
                                             <div className="spinner-border text-primary me-2" role="status">
                                                 <span className="visually-hidden">Loading...</span>
                                             </div>
@@ -241,7 +315,7 @@ const Orders = () => {
                                     </tr>
                                 ) : filteredOrders.length === 0 ? (
                                     <tr>
-                                        <td colSpan="9" className="text-center py-5 text-muted">
+                                        <td colSpan="11" className="text-center py-5 text-muted">
                                             No hay solicitudes de compra registradas aún.
                                         </td>
                                     </tr>
@@ -260,7 +334,7 @@ const Orders = () => {
                                                 )}
                                             </td>
                                             <td className="px-4">
-                                                <div className="fw-bold">{order.client_name}</div>
+                                                <div className="fw-bold"><ClientLink clientId={order.client_id}>{order.client_name}</ClientLink></div>
                                                 {order.client_company && (
                                                     <div className="text-muted small">
                                                         {order.client_company}
@@ -286,6 +360,23 @@ const Orders = () => {
                                                     <User size={14} />
                                                     {order.created_by_name || 'Sistema'}
                                                 </div>
+                                            </td>
+                                            <td className="px-4">
+                                                {order.delivery_status === 'delivered' ? (
+                                                    <span className={`badge ${DELIVERY_STATUS.delivered.badge}`} title={order.delivered_at ? `Salida: ${order.delivered_at}` : ''}>
+                                                        {DELIVERY_STATUS.delivered.label}
+                                                    </span>
+                                                ) : (
+                                                    <select
+                                                        className="form-select form-select-sm"
+                                                        style={{ minWidth: 120 }}
+                                                        value={order.delivery_status || 'pending'}
+                                                        onChange={(e) => handleStatusChange(order, e.target.value)}
+                                                    >
+                                                        <option value="pending">Pendiente</option>
+                                                        <option value="in_process">En proceso</option>
+                                                    </select>
+                                                )}
                                             </td>
                                             <td className="px-4 text-center">
                                                 <div className="btn-group btn-group-sm">
@@ -320,6 +411,23 @@ const Orders = () => {
                                                     >
                                                         <Download size={16} />
                                                     </button>
+                                                    {order.delivery_status !== 'delivered' ? (
+                                                        <button
+                                                            className="btn btn-outline-primary"
+                                                            title="Dar salida"
+                                                            onClick={() => setExitModal({ order_number: order.order_number })}
+                                                        >
+                                                            <Truck size={16} />
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            className="btn btn-outline-secondary"
+                                                            title="Regresar a pendiente"
+                                                            onClick={() => handleStatusChange(order, 'pending')}
+                                                        >
+                                                            ↺
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -359,6 +467,50 @@ const Orders = () => {
                     </div>
                 )}
             </div>
+
+            {/* Modal Dar salida */}
+            {exitModal && (
+                <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+                    <div className="modal-dialog modal-dialog-centered">
+                        <form className="modal-content" onSubmit={handleConfirmExit}>
+                            <div className="modal-header">
+                                <h5 className="modal-title">
+                                    <Truck className="me-2" size={20} />
+                                    Dar salida
+                                </h5>
+                                <button type="button" className="btn-close" onClick={() => setExitModal(null)}></button>
+                            </div>
+                            <div className="modal-body">
+                                <label className="form-label fw-semibold">¿A qué número de orden quieres darle salida?</label>
+                                <input
+                                    className="form-control"
+                                    list="active-order-numbers"
+                                    placeholder="Ej. N-0001"
+                                    value={exitModal.order_number}
+                                    onChange={(e) => setExitModal({ order_number: e.target.value })}
+                                    autoFocus
+                                    required
+                                />
+                                <datalist id="active-order-numbers">
+                                    {orders.filter(o => o.delivery_status !== 'delivered').map(o => (
+                                        <option key={o.id} value={o.order_number}>{o.client_company || o.client_name}</option>
+                                    ))}
+                                </datalist>
+                                <div className="form-text">
+                                    La orden se marcará como entregada y dejará de aparecer en la lista de solicitudes de compra activas.
+                                    Puedes consultarla con el filtro "Entregadas".
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button type="button" className="btn btn-secondary" onClick={() => setExitModal(null)}>Cancelar</button>
+                                <button type="submit" className="btn btn-primary" disabled={savingExit || !exitModal.order_number.trim()}>
+                                    {savingExit ? 'Guardando...' : 'Dar salida'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Modal de Notas Internas */}
             {showNoteModal && (

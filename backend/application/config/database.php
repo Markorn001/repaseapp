@@ -70,7 +70,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 | The $query_builder variables lets you determine whether or not to load
 | the query builder class.
 */
-$active_group = 'default';
+// En desarrollo (localhost o CLI) se usa la base local; en el servidor, la de producción.
+$_db_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+$active_group = (php_sapi_name() === 'cli' || preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $_db_host)) ? 'localhost' : 'default';
 $query_builder = TRUE;
 
 $db['default'] = array(

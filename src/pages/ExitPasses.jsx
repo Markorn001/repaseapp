@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Package, TrendingUp, CheckCircle, Truck, Save, Trash2, Printer, Search } from 'lucide-react';
 import { API_URL } from '../config';
+import ClientLink from '../components/common/ClientLink';
 
 const ExitPasses = () => {
 
@@ -443,7 +444,7 @@ const ExitPasses = () => {
                                 ) : (
                                     filteredClientsSummary.map((client) => (
                                         <tr key={client.client_id}>
-                                            <td className="fw-bold">{client.client_name}</td>
+                                            <td className="fw-bold"><ClientLink clientId={client.client_id}>{client.client_name}</ClientLink></td>
                                             <td className="text-muted">{client.client_company || '-'}</td>
                                             <td className="text-muted">{client.vendedor || '-'}</td>
                                             <td className="text-center">
@@ -645,7 +646,7 @@ const ExitPasses = () => {
                                     filteredPasses.map((pass) => (
                                         <tr key={pass.id}>
                                             <td className="fw-bold text-primary">{pass.pass_number}</td>
-                                            <td>{pass.client_name}</td>
+                                            <td><ClientLink clientId={pass.client_id}>{pass.client_name}</ClientLink></td>
                                             <td className="text-muted">{pass.client_company || '-'}</td>
                                             {/* Vendedor asignado al cliente (no quien creó el pase) */}
                                             <td className="text-muted">{pass.client_seller_name || '-'}</td>
@@ -707,7 +708,7 @@ const ExitPasses = () => {
                             <div className="modal-header bg-primary text-white">
                                 <h5 className="modal-title">
                                     <Truck size={20} className="me-2" />
-                                    Nuevo Pase de Salida - {selectedClient.client_name}
+                                    Nuevo Pase de Salida - <ClientLink clientId={selectedClient.client_id} newTab>{selectedClient.client_name}</ClientLink>
                                 </h5>
                                 <button type="button" className="btn-close btn-close-white" onClick={closeCreateModal}></button>
                             </div>

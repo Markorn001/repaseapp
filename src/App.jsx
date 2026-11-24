@@ -11,6 +11,7 @@ import Brands from './pages/Brands';
 import BrandForm from './pages/BrandForm';
 import Clients from './pages/Clients';
 import ClientForm from './pages/ClientForm';
+import ClientProfile from './pages/ClientProfile';
 import Quotations from './pages/Quotations';
 import QuotationForm from './pages/QuotationForm';
 import Orders from './pages/Orders';
@@ -57,7 +58,7 @@ function App() {
             <Route path="clients" element={<Clients />} />
             <Route path="clients/create" element={<ClientForm />} />
             <Route path="clients/edit/:id" element={<ClientForm />} />
-            <Route path="clients/view/:id" element={<ClientForm readOnly={true} />} />
+            <Route path="clients/view/:id" element={<ClientProfile />} />
             <Route path="quotations" element={<Quotations />} />
             <Route path="quotations/create" element={<QuotationForm />} />
             <Route path="quotations/edit/:id" element={<QuotationForm />} />

@@ -340,6 +340,9 @@ $config['cache_query_string'] = FALSE;
 */
 $config['encryption_key'] = '';
 
+// Llave para cifrar las contraseñas de portales de clientes (no cambiar: las guardadas dejarían de leerse)
+$config['portal_secret_key'] = '210df2676944c337e64aa69fa19df2b3e837017faf15bd75';
+
 /*
 |--------------------------------------------------------------------------
 | Session Variables

@@ -366,6 +366,15 @@ function format_phone_number($phone) {
     </div>
   </div>
 
+  <!-- Aviso: las condiciones están en la segunda hoja -->
+  <div class="row mt-3">
+    <div class="col-12">
+      <p style="text-align: center; font-weight: bold; color: #1D1D1B; font-size: 11px; margin: 0; padding: 6px; border-top: 2px solid #FEC422; border-bottom: 2px solid #FEC422;">
+        Favor de leer las condiciones de la oferta en la siguiente hoja
+      </p>
+    </div>
+  </div>
+
   <!-- Pie de página de la primera página -->
   <div class="invoice-footer">
     <p style="font-size: 0.8em; color: #666;">Página 1 de 2</p>
@@ -517,8 +526,13 @@ function format_phone_number($phone) {
             <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 8px;">
               <strong>•</strong> Certificados de calidad disponibles bajo solicitud.
             </p>
-            <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 0;">
+            <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 8px;">
               <strong>•</strong> Sin número de parte no hay cambios ni garantías.
+            </p>
+          </div>
+          <div class="col-12">
+            <p style="color: #1D1D1B; font-size: 0.9em; margin: 8px 0 0; font-weight: bold;">
+              <strong>•</strong> Una vez recibida su orden de compra y procesada por Grupo Repase, no hay cancelaciones ni devoluciones.
             </p>
           </div>
         </div>

@@ -197,11 +197,14 @@ button {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  /* Sin esto las tablas anchas estiran la página en vez de usar su scroll horizontal */
+  min-width: 0;
 }
 
 .page-content {
   flex: 1;
   padding: 2rem;
+  min-width: 0;
 }
 
 .logo-container {
@@ -283,4 +286,45 @@ button {
 .loading-screen p {
   color: var(--text-muted);
   font-weight: 500;
+}
+/* Enlace a la ficha del cliente (ClientLink) */
+.client-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: inherit;
+}
+
+.client-link .client-link-eye {
+  color: var(--text-muted);
+  opacity: 0.55;
+  flex-shrink: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.client-link:hover .client-link-text {
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
+  text-underline-offset: 3px;
+}
+
+.client-link:hover .client-link-eye {
+  opacity: 1;
+  color: var(--primary-hover);
+}
+
+.client-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.client-link-icon:hover {
+  color: var(--primary-hover);
+}
+
+.input-group > .client-link-icon {
+  height: calc(3.5rem + 2px);
+  align-self: flex-start;
 }

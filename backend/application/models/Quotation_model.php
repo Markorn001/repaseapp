@@ -625,7 +625,7 @@ class Quotation_model extends CI_Model {
         $search = '', $order_type = '', $date_from = '', $date_to = '', $page = 1, $per_page = 20, 
         $user_id = null, $user_role = null, $vendedor_id = '',
         $filter_numero = '', $filter_cliente = '', $filter_empresa = '', $filter_marca = '', 
-        $filter_fecha = '', $filter_total = '', $filter_creado = ''
+        $filter_fecha = '', $filter_total = '', $filter_creado = '', $delivery_status = ''
     ) {
         $this->db->select('q.*, q.order_currency, u.username as created_by_name, u.phone as created_by_phone, s.company_name as supplier_name, 
         (
@@ -656,6 +656,13 @@ class Quotation_model extends CI_Model {
         // Filtro por tipo de orden
         if (!empty($order_type)) {
             $this->db->where('q.order_type', $order_type);
+        }
+
+        // Estatus de entrega: 'active' = pendientes y en proceso (las entregadas ya no se listan)
+        if ($delivery_status === 'active') {
+            $this->db->where('q.delivery_status !=', 'delivered');
+        } elseif (in_array($delivery_status, ['pending', 'in_process', 'delivered'], true)) {
+            $this->db->where('q.delivery_status', $delivery_status);
         }
         
         // Aplicar filtros generales
@@ -715,6 +722,8 @@ class Quotation_model extends CI_Model {
             $this->db->like('u.username', $filter_creado);
         }
         
+        // Entregadas al final; luego por fecha de creación descendente
+        $this->db->order_by("FIELD(q.delivery_status, 'in_process', 'pending', 'delivered')", '', false);
         // Ordenar por fecha de creación descendente
         $this->db->order_by('q.created_at', 'DESC');
         

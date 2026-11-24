@@ -119,7 +119,8 @@ class Exit_pass_model extends CI_Model {
 
         // Si el usuario es vendedor, solo ver pases de salida de sus clientes asignados
         if ($user_role === 'vendedor' && $user_id) {
-            $this->db->where('c.user_id', $user_id);
+            $this->load->model('Client_model');
+            $this->db->where($this->Client_model->assigned_clause('c', $user_id), null, false);
         }
         $this->db->order_by("CASE WHEN ep.status = 'pending' THEN 0 ELSE 1 END", "ASC", false);
         $this->db->order_by('ep.created_at', 'DESC');
@@ -141,7 +142,8 @@ class Exit_pass_model extends CI_Model {
 
         // Si el usuario es vendedor, asegurar que el pase sea de un cliente asignado a él
         if ($user_role === 'vendedor' && $user_id) {
-            $this->db->where('c.user_id', $user_id);
+            $this->load->model('Client_model');
+            $this->db->where($this->Client_model->assigned_clause('c', $user_id), null, false);
         }
         $query = $this->db->get();
         return $query->row();

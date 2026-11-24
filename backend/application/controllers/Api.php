@@ -332,240 +332,371 @@ class Api extends CI_Controller {
     // --- CLIENTS ROUTES ---
 
     public function get_clients() {
-        // Obtener información del usuario logueado
         $user_id = $this->session->userdata('user_id');
         $user_role = $this->session->userdata('role');
-        
-        // Si es vendedor, solo ver sus propios clientes
+
+        // Vendedor: solo las compañías que tiene asignadas
         if ($user_role === 'vendedor') {
             $clients = $this->Client_model->get_clients_by_user($user_id);
         } else {
-            // Admin y supervisor ven todos los clientes
             $clients = $this->Client_model->get_all_clients();
         }
-        
+
         $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode($clients));
     }
 
+    /** Ficha completa: datos de la compañía, contactos, vendedores y permisos del usuario. */
     public function get_client($id) {
-        // Obtener información del usuario logueado
         $user_id = $this->session->userdata('user_id');
         $user_role = $this->session->userdata('role');
-        
-        // Si es vendedor, verificar que el cliente le pertenece
-        if ($user_role === 'vendedor') {
-            $client = $this->Client_model->get_client_by_id($id, $user_id);
-        } else {
-            // Admin y supervisor pueden ver cualquier cliente
-            $client = $this->Client_model->get_client_by_id($id);
+
+        if (!$this->Client_model->can_view($id, $user_id, $user_role)) {
+            return $this->_json_out(['error' => 'Cliente no encontrado o sin permisos'], 404);
         }
-        
-        if ($client) {
-            $this->output
-                ->set_content_type('application/json')
-                ->set_output(json_encode($client));
-        } else {
-            $this->output
-                ->set_status_header(404)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['error' => 'Cliente no encontrado o sin permisos']));
+        $client = $this->Client_model->get_client_by_id($id);
+        if (!$client) {
+            return $this->_json_out(['error' => 'Cliente no encontrado o sin permisos'], 404);
         }
+
+        // La contraseña del portal nunca viaja en la ficha; se pide aparte
+        $client->has_portal_password = !empty($client->portal_password);
+        unset($client->portal_password);
+
+        $client->contacts = $this->Client_model->get_contacts($id);
+        $client->vendedores = $this->Client_model->get_vendedores($id);
+        $client->can_edit = $this->Client_model->can_edit($id, $user_id, $user_role);
+
+        $this->_json_out($client);
     }
 
     public function get_client_credit($id) {
         $credit_info = $this->Client_model->get_credit_info($id);
-        
+
         if ($credit_info !== null) {
-            $this->output
-                ->set_content_type('application/json')
-                ->set_output(json_encode($credit_info));
+            $this->_json_out($credit_info);
         } else {
-            $this->output
-                ->set_status_header(404)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['error' => 'Cliente no encontrado']));
+            $this->_json_out(['error' => 'Cliente no encontrado'], 404);
         }
+    }
+
+    /** Campos de la compañía que acepta create/update. */
+    private function _client_fields($data, $user_role) {
+        $fields = [
+            'empresa' => trim($data['empresa'] ?? ''),
+            'rfc' => $data['rfc'] ?? '',
+            'tipo_cliente' => $data['tipo_cliente'] ?? null,
+            'metodo_cotizacion' => (($data['metodo_cotizacion'] ?? '') === 'portal') ? 'portal' : 'email',
+            'portal_nombre' => $data['portal_nombre'] ?? null,
+            'portal_url' => $data['portal_url'] ?? null,
+            'portal_usuario' => $data['portal_usuario'] ?? null,
+            'origen' => $data['origen'] ?? 'whats app',
+            'observaciones' => $data['observaciones'] ?? '',
+            'indicaciones' => $data['indicaciones'] ?? '',
+            'shipping_address_1' => $data['shipping_address_1'] ?? '',
+            'shipping_address_2' => $data['shipping_address_2'] ?? '',
+            'preferred_shipping_address' => $data['preferred_shipping_address'] ?? 1,
+        ];
+        if (!empty($data['portal_password'])) {
+            $fields['portal_password'] = $this->_encrypt_secret($data['portal_password']);
+        } elseif (!empty($data['portal_password_clear'])) {
+            $fields['portal_password'] = null;
+        }
+        // Crédito y flete son autorizaciones: solo el administrador las cambia
+        if ($user_role === 'admin') {
+            $fields['credit_authorized'] = !empty($data['credit_authorized']) ? 1 : 0;
+            $fields['credit_amount'] = isset($data['credit_amount']) && $data['credit_amount'] !== '' ? $data['credit_amount'] : 0.00;
+            $fields['flete_autorizado'] = !empty($data['flete_autorizado']) ? 1 : 0;
+        }
+        return $fields;
     }
 
     public function create_client() {
-        $json = file_get_contents('php://input');
-        $data = json_decode($json, true);
-
+        $data = json_decode(file_get_contents('php://input'), true);
         if (!$data) {
-            $this->output
-                ->set_status_header(400)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['error' => 'Invalid JSON']));
-            return;
+            return $this->_json_out(['error' => 'Invalid JSON'], 400);
         }
 
-        if (empty($data['nombre'])) {
-            $this->output
-                ->set_status_header(400)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'El nombre es requerido']));
-            return;
+        $nombre = trim($data['nombre'] ?? '');
+        if ($nombre === '' || trim($data['empresa'] ?? '') === '') {
+            return $this->_json_out(['success' => false, 'message' => 'La empresa y el nombre del contacto principal son requeridos'], 400);
         }
 
-        // Validar que el email sea único si se proporciona
+        // Evitar duplicados: si el correo ya existe, el contacto se agrega a la compañía existente
         if (!empty($data['email'])) {
-            if ($this->Client_model->email_exists($data['email'])) {
-                $this->output
-                    ->set_status_header(400)
-                    ->set_content_type('application/json')
-                    ->set_output(json_encode(['success' => false, 'message' => 'El email ya está registrado en el sistema']));
-                return;
+            $dup = $this->db->select('c.empresa')->from('client_contacts cc')->join('clients c', 'c.id = cc.client_id')
+                ->where('cc.email', $data['email'])->limit(1)->get()->row();
+            if ($dup || $this->Client_model->email_exists($data['email'])) {
+                $where = $dup ? " en la compañía {$dup->empresa}" : '';
+                return $this->_json_out(['success' => false, 'message' => "El email ya está registrado{$where}. Agrégalo como contacto de esa compañía."], 400);
             }
         }
 
-        // Obtener información del usuario logueado
         $user_id = $this->session->userdata('user_id');
         $user_role = $this->session->userdata('role');
 
-        $client_data = [
-            'nombre' => $data['nombre'],
-            'empresa' => $data['empresa'] ?? '',
-            'contacto' => $data['contacto'] ?? '',
-            'email' => $data['email'] ?? '',
-            'origen' => $data['origen'] ?? 'whats app',
-            'observaciones' => $data['observaciones'] ?? '',
-            'shipping_address_1' => $data['shipping_address_1'] ?? '',
-            'shipping_address_2' => $data['shipping_address_2'] ?? '',
-            'preferred_shipping_address' => $data['preferred_shipping_address'] ?? 1,
-            'credit_authorized' => isset($data['credit_authorized']) ? $data['credit_authorized'] : 0,
-            'credit_amount' => isset($data['credit_amount']) ? $data['credit_amount'] : 0.00
-        ];
-        
-        // Asignación de vendedor:
-        // - Si es vendedor: se asigna automáticamente a sí mismo
-        // - Si es admin/supervisor: puede asignar a otro vendedor o a sí mismo
+        $client_data = $this->_client_fields($data, $user_role);
+        $client_data['nombre'] = $nombre;
+        $client_data['contacto'] = $data['contacto'] ?? '';
+        $client_data['email'] = $data['email'] ?? '';
+
+        // Vendedores: el vendedor se asigna a sí mismo; admin/supervisor eligen
         if ($user_role === 'vendedor') {
-            $client_data['user_id'] = $user_id;
+            $vendedores = [$user_id];
         } else {
-            // Admin/supervisor pueden asignar a cualquier vendedor
-            $client_data['user_id'] = isset($data['assigned_vendedor']) && !empty($data['assigned_vendedor']) 
-                ? $data['assigned_vendedor'] 
-                : $user_id;
+            $vendedores = !empty($data['vendedores']) && is_array($data['vendedores']) ? $data['vendedores'] : [];
+            if (empty($vendedores) && !empty($data['assigned_vendedor'])) $vendedores = [$data['assigned_vendedor']];
+            if (empty($vendedores)) $vendedores = [$user_id];
         }
+        $client_data['user_id'] = (int) $vendedores[0];
 
-
-        if ($this->Client_model->create_client($client_data)) {
-            $this->output
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => true, 'message' => 'Cliente creado']));
-        } else {
-            $this->output
-                ->set_status_header(500)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'Error al crear']));
+        $client_id = $this->Client_model->create_client($client_data);
+        if (!$client_id) {
+            return $this->_json_out(['success' => false, 'message' => 'Error al crear'], 500);
         }
+        $this->Client_model->set_vendedores($client_id, $vendedores);
+        $this->Client_model->save_contact($client_id, [
+            'nombre' => $nombre,
+            'area' => $data['area'] ?? null,
+            'telefono' => $data['contacto'] ?? null,
+            'email' => $data['email'] ?? null,
+            'is_primary' => 1,
+        ]);
+
+        $this->_json_out(['success' => true, 'message' => 'Cliente creado', 'id' => $client_id]);
     }
 
     public function update_client($id) {
-        $json = file_get_contents('php://input');
-        $data = json_decode($json, true);
-
+        $data = json_decode(file_get_contents('php://input'), true);
         if (!$data) {
-            $this->output
-                ->set_status_header(400)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['error' => 'Invalid JSON']));
-            return;
+            return $this->_json_out(['error' => 'Invalid JSON'], 400);
         }
 
-        // Obtener información del usuario logueado
         $user_id = $this->session->userdata('user_id');
         $user_role = $this->session->userdata('role');
 
-        if (empty($data['nombre'])) {
-            $this->output
-                ->set_status_header(400)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'El nombre es requerido']));
-            return;
+        if (!$this->Client_model->can_edit($id, $user_id, $user_role)) {
+            return $this->_json_out(['success' => false, 'message' => 'Solo el vendedor asignado o un administrador pueden editar este cliente'], 403);
+        }
+        if (trim($data['empresa'] ?? '') === '') {
+            return $this->_json_out(['success' => false, 'message' => 'La empresa es requerida'], 400);
         }
 
-        // Validar que el email sea único si se proporciona
-        if (!empty($data['email'])) {
-            if ($this->Client_model->email_exists($data['email'], $id)) {
-                $this->output
-                    ->set_status_header(400)
-                    ->set_content_type('application/json')
-                    ->set_output(json_encode(['success' => false, 'message' => 'El email ya está registrado en otro cliente']));
-                return;
-            }
-        }
+        $client_data = $this->_client_fields($data, $user_role);
+        $client_data['status'] = $data['status'] ?? 'active';
 
-        $client_data = [
-            'empresa' => $data['empresa'] ?? '',
-            'rfc' => $data['rfc'] ?? '',
-            'contacto' => $data['contacto'] ?? '',
-            'origen' => $data['origen'] ?? 'whats app',
-            'observaciones' => $data['observaciones'] ?? '',
-            'shipping_address_1' => $data['shipping_address_1'] ?? '',
-            'shipping_address_2' => $data['shipping_address_2'] ?? '',
-            'preferred_shipping_address' => $data['preferred_shipping_address'] ?? 1,
-            'status' => $data['status'] ?? 'active',
-            'credit_authorized' => isset($data['credit_authorized']) ? $data['credit_authorized'] : 0,
-            'credit_amount' => isset($data['credit_amount']) ? $data['credit_amount'] : 0.00
-        ];
-
-        // Solo admin/supervisor pueden editar nombre y email una vez guardado
-        if ($user_role === 'admin' || $user_role === 'supervisor') {
-            if (isset($data['nombre'])) $client_data['nombre'] = $data['nombre'];
-            if (isset($data['email'])) $client_data['email'] = $data['email'];
+        if (!$this->Client_model->update_client($id, $client_data)) {
+            return $this->_json_out(['success' => false, 'message' => 'Error al actualizar'], 500);
         }
-        
-        // Solo admin/supervisor pueden reasignar clientes
-        if ($user_role !== 'vendedor') {
-            if (isset($data['assigned_vendedor']) && !empty($data['assigned_vendedor'])) {
-                $client_data['user_id'] = $data['assigned_vendedor'];
-            }
+        // Solo el administrador reasigna vendedores
+        if ($user_role === 'admin' && !empty($data['vendedores']) && is_array($data['vendedores'])) {
+            $this->Client_model->set_vendedores($id, $data['vendedores']);
         }
-
-        // Si es vendedor, verificar que el cliente le pertenece
-        $update_user_id = ($user_role === 'vendedor') ? $user_id : null;
-
-        if ($this->Client_model->update_client($id, $client_data, $update_user_id)) {
-            $this->output
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => true, 'message' => 'Cliente actualizado']));
-        } else {
-            $this->output
-                ->set_status_header(500)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'Error al actualizar o sin permisos']));
-        }
+        $this->_json_out(['success' => true, 'message' => 'Cliente actualizado']);
     }
 
     public function delete_client($id) {
-        // Obtener información del usuario logueado
-        $user_id = $this->session->userdata('user_id');
         $user_role = $this->session->userdata('role');
-        
+
         // Los vendedores no pueden eliminar clientes
         if ($user_role === 'vendedor') {
-            $this->output
-                ->set_status_header(403)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['error' => 'No tienes permisos para eliminar clientes']));
-            return;
+            return $this->_json_out(['error' => 'No tienes permisos para eliminar clientes'], 403);
         }
-        
-        $delete_user_id = null;
-        
-        if ($this->Client_model->delete_client($id, $delete_user_id)) {
-            $this->output
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => true, 'message' => 'Cliente eliminado']));
+
+        if ($this->Client_model->delete_client($id)) {
+            $this->_json_out(['success' => true, 'message' => 'Cliente eliminado']);
         } else {
-            $this->output
-                ->set_status_header(500)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(['success' => false, 'message' => 'Error al eliminar o sin permisos']));
+            $this->_json_out(['success' => false, 'message' => 'Error al eliminar o sin permisos'], 500);
         }
+    }
+
+    /** Responde 403 y corta si el usuario no puede editar la ficha. */
+    private function _require_client_edit($client_id) {
+        if (!$this->Client_model->can_edit($client_id, $this->session->userdata('user_id'), $this->session->userdata('role'))) {
+            $this->_json_out(['success' => false, 'message' => 'Solo el vendedor asignado o un administrador pueden modificar este cliente'], 403);
+            $this->output->_display();
+            exit;
+        }
+    }
+
+    /** Responde 404 y corta si el usuario no puede ver la ficha. */
+    private function _require_client_view($client_id) {
+        if (!$this->Client_model->can_view($client_id, $this->session->userdata('user_id'), $this->session->userdata('role'))) {
+            $this->_json_out(['error' => 'Cliente no encontrado o sin permisos'], 404);
+            $this->output->_display();
+            exit;
+        }
+    }
+
+    /** Contraseña del portal del cliente: solo vendedores asignados y administrador. */
+    public function get_client_portal_password($id) {
+        $this->_require_client_edit($id);
+        $client = $this->Client_model->get_client_by_id($id);
+        $this->_json_out(['success' => true, 'password' => $client && $client->portal_password ? $this->_decrypt_secret($client->portal_password) : '']);
+    }
+
+    // ---- Contactos ----
+
+    public function save_client_contact($client_id) {
+        $this->_require_client_edit($client_id);
+        $data = json_decode(file_get_contents('php://input'), true);
+        if (!$data || trim($data['nombre'] ?? '') === '') {
+            return $this->_json_out(['success' => false, 'message' => 'El nombre del contacto es requerido'], 400);
+        }
+        $data['nombre'] = trim($data['nombre']);
+        $contact_id = !empty($data['id']) ? (int) $data['id'] : null;
+        $saved = $this->Client_model->save_contact($client_id, $data, $contact_id);
+        if (!$saved) {
+            return $this->_json_out(['success' => false, 'message' => 'Error al guardar el contacto'], 500);
+        }
+        $this->_json_out(['success' => true, 'id' => $saved, 'contacts' => $this->Client_model->get_contacts($client_id)]);
+    }
+
+    public function delete_client_contact($client_id, $contact_id) {
+        $this->_require_client_edit($client_id);
+        if (count($this->Client_model->get_contacts($client_id)) <= 1) {
+            return $this->_json_out(['success' => false, 'message' => 'La compañía debe tener al menos un contacto'], 400);
+        }
+        $this->Client_model->delete_contact($client_id, $contact_id);
+        $this->_json_out(['success' => true, 'contacts' => $this->Client_model->get_contacts($client_id)]);
+    }
+
+    // ---- Equipos ----
+
+    private function _equipment_out($row) {
+        $this->load->helper('url');
+        $row->foto_url = $row->foto ? rtrim(base_url(), '/') . '/' . $row->foto : null;
+        return $row;
+    }
+
+    public function get_client_equipment($client_id) {
+        $this->_require_client_view($client_id);
+        $rows = array_map([$this, '_equipment_out'], $this->Client_model->get_equipment($client_id));
+        $this->_json_out($rows);
+    }
+
+    /** multipart/form-data: campos del equipo + foto opcional (JPG/PNG, máx. 5 MB). */
+    public function save_client_equipment($client_id) {
+        $this->_require_client_edit($client_id);
+        $id = (int) $this->input->post('id');
+        $required = ['tipo_equipo' => 'Tipo de equipo', 'marca' => 'Marca', 'modelo' => 'Modelo', 'numero_serie' => 'Número de serie'];
+        $row = [];
+        foreach ($required as $key => $label) {
+            $row[$key] = trim((string) $this->input->post($key));
+            if ($row[$key] === '') {
+                return $this->_json_out(['success' => false, 'message' => "{$label} es requerido"], 400);
+            }
+        }
+        $anio = trim((string) $this->input->post('anio'));
+        $row['anio'] = $anio === '' ? null : (int) $anio;
+        foreach (['capacidad', 'ubicacion', 'notas'] as $key) {
+            $row[$key] = trim((string) $this->input->post($key));
+        }
+
+        $existing = $id ? $this->Client_model->get_equipment_item($id) : null;
+        if ($id && (!$existing || $existing->client_id != $client_id)) {
+            return $this->_json_out(['success' => false, 'message' => 'Equipo no encontrado'], 404);
+        }
+
+        if (!empty($_FILES['foto']) && $_FILES['foto']['error'] !== UPLOAD_ERR_NO_FILE) {
+            if ($_FILES['foto']['error'] !== UPLOAD_ERR_OK) {
+                return $this->_json_out(['success' => false, 'message' => 'No se recibió la fotografía'], 400);
+            }
+            $ext = strtolower(pathinfo($_FILES['foto']['name'], PATHINFO_EXTENSION));
+            if (!in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
+                return $this->_json_out(['success' => false, 'message' => 'La fotografía debe ser JPG o PNG'], 400);
+            }
+            if ($_FILES['foto']['size'] > 5 * 1024 * 1024) {
+                return $this->_json_out(['success' => false, 'message' => 'La fotografía no debe pasar de 5 MB'], 400);
+            }
+            $dir = FCPATH . 'uploads/equipment/';
+            if (!is_dir($dir)) mkdir($dir, 0775, true);
+            $fname = 'eq_' . (int) $client_id . '_' . time() . '_' . mt_rand(100, 999) . '.' . $ext;
+            if (!move_uploaded_file($_FILES['foto']['tmp_name'], $dir . $fname)) {
+                return $this->_json_out(['success' => false, 'message' => 'No se pudo guardar la fotografía'], 500);
+            }
+            $row['foto'] = 'uploads/equipment/' . $fname;
+            if ($existing && $existing->foto && is_file(FCPATH . $existing->foto)) @unlink(FCPATH . $existing->foto);
+        }
+
+        if (!$id) $row['created_by'] = $this->session->userdata('user_id');
+        $saved = $this->Client_model->save_equipment($client_id, $row, $id ?: null);
+        $this->_json_out(['success' => true, 'item' => $this->_equipment_out($this->Client_model->get_equipment_item($saved))]);
+    }
+
+    public function delete_client_equipment($client_id, $id) {
+        $this->_require_client_edit($client_id);
+        $item = $this->Client_model->get_equipment_item($id);
+        if (!$item || $item->client_id != $client_id) {
+            return $this->_json_out(['success' => false, 'message' => 'Equipo no encontrado'], 404);
+        }
+        if ($item->foto && is_file(FCPATH . $item->foto)) @unlink(FCPATH . $item->foto);
+        $this->Client_model->delete_equipment($client_id, $id);
+        $this->_json_out(['success' => true]);
+    }
+
+    // ---- Historial ----
+
+    /** Piezas cotizadas, marcas más solicitadas e indicadores del cliente. */
+    public function get_client_history($client_id) {
+        $this->_require_client_view($client_id);
+        $filters = [
+            'status' => in_array($this->input->get('status'), ['sent', 'approved'], true) ? $this->input->get('status') : '',
+            'search' => trim((string) $this->input->get('search')),
+            'brand' => trim((string) $this->input->get('brand')),
+            'equipment_id' => (int) $this->input->get('equipment_id'),
+        ];
+        $brands = $this->Client_model->get_brand_summary($client_id);
+        $stats = $this->Client_model->get_history_stats($client_id);
+        $this->_json_out([
+            'parts' => $this->Client_model->get_quoted_parts($client_id, $filters),
+            'brands' => $brands,
+            'stats' => [
+                'piezas_cotizadas' => (float) $stats->piezas_cotizadas,
+                'piezas_aprobadas' => (float) $stats->piezas_aprobadas,
+                'marca_top' => !empty($brands) ? $brands[0]->brand : null,
+            ],
+        ]);
+    }
+
+    // ---- Unir clientes duplicados ----
+
+    /** Admin: une el cliente origen dentro del destino (misma compañía registrada dos veces). */
+    public function merge_clients() {
+        if ($this->session->userdata('role') !== 'admin') {
+            return $this->_json_out(['success' => false, 'message' => 'Solo el administrador puede unir clientes'], 403);
+        }
+        $data = json_decode(file_get_contents('php://input'), true);
+        $source = (int) ($data['source_id'] ?? 0);
+        $target = (int) ($data['target_id'] ?? 0);
+        if (!$source || !$target || $source === $target
+            || !$this->Client_model->get_client_by_id($source) || !$this->Client_model->get_client_by_id($target)) {
+            return $this->_json_out(['success' => false, 'message' => 'Selecciona dos clientes distintos'], 400);
+        }
+        if (!$this->Client_model->merge_clients($source, $target)) {
+            return $this->_json_out(['success' => false, 'message' => 'Error al unir los clientes'], 500);
+        }
+        $this->_json_out(['success' => true, 'message' => 'Clientes unidos']);
+    }
+
+    // ---- Cifrado de la contraseña del portal ----
+
+    private function _secret_key() {
+        return hash('sha256', (string) $this->config->item('portal_secret_key'), true);
+    }
+
+    private function _encrypt_secret($plain) {
+        $iv = random_bytes(16);
+        $cipher = openssl_encrypt($plain, 'aes-256-cbc', $this->_secret_key(), OPENSSL_RAW_DATA, $iv);
+        return base64_encode($iv . $cipher);
+    }
+
+    private function _decrypt_secret($stored) {
+        $raw = base64_decode($stored, true);
+        if ($raw === false || strlen($raw) < 17) return '';
+        $plain = openssl_decrypt(substr($raw, 16), 'aes-256-cbc', $this->_secret_key(), OPENSSL_RAW_DATA, substr($raw, 0, 16));
+        return $plain === false ? '' : $plain;
     }
 
     // --- QUOTATION ROUTES ---
@@ -678,6 +809,7 @@ class Api extends CI_Controller {
             'brand' => $data['brand'] ?? '',
             'show_brand' => (isset($data['show_brand']) && !$data['show_brand']) ? 0 : 1,
             'equipment_data' => $data['equipment_data'] ?? '',
+            'equipment_id' => !empty($data['equipment_id']) ? (int) $data['equipment_id'] : null,
             'notes' => $data['notes'] ?? '',
             'status' => 'draft',
             'created_by' => $this->session->userdata('user_id') ?? 1, // Usuario de la sesión actual
@@ -728,6 +860,7 @@ class Api extends CI_Controller {
             'brand' => $data['brand'] ?? '',
             'show_brand' => (isset($data['show_brand']) && !$data['show_brand']) ? 0 : 1,
             'equipment_data' => $data['equipment_data'] ?? '',
+            'equipment_id' => !empty($data['equipment_id']) ? (int) $data['equipment_id'] : null,
             'notes' => $data['notes'] ?? '',
             'status' => $data['status'] ?? 'draft',
             'items' => $data['items'] ?? [],
@@ -739,6 +872,8 @@ class Api extends CI_Controller {
         if (isset($data['client_id'])) $quotation_data['client_id'] = $data['client_id'];
         if (isset($data['client_name'])) $quotation_data['client_name'] = $data['client_name'];
         if (isset($data['client_company'])) $quotation_data['client_company'] = $data['client_company'];
+        if (isset($data['client_email'])) $quotation_data['client_email'] = $data['client_email'];
+        if (isset($data['client_contact'])) $quotation_data['client_contact'] = $data['client_contact'];
 
         if ($this->Quotation_model->update_quotation($id, $quotation_data)) {
             $this->output
@@ -1063,6 +1198,9 @@ class Api extends CI_Controller {
         $order_type = $this->input->get('order_type');
         $date_from = $this->input->get('date_from');
         $date_to = $this->input->get('date_to');
+        // Por defecto solo las activas (pendientes y en proceso); 'all' = todas
+        $delivery_status = $this->input->get('delivery_status') ?: 'active';
+        if ($delivery_status === 'all') $delivery_status = '';
         
         // Obtener información del usuario actual
         $user_id = $this->session->userdata('user_id');
@@ -1072,12 +1210,46 @@ class Api extends CI_Controller {
         $orders = $this->Quotation_model->get_orders_with_filters(
             $search, $order_type, $date_from, $date_to, 1, 999999,
             $user_id, $user_role, null,
-            null, null, null, null, null, null, null
+            null, null, null, null, null, null, null, $delivery_status
         );
         
         $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode($orders));
+    }
+
+    /**
+     * Cambia el estatus de entrega de una solicitud de compra, identificada por su número de orden.
+     * "Dar salida" = delivered: la solicitud deja de aparecer en la lista activa.
+     * POST JSON: { order_number, status: pending|in_process|delivered }
+     */
+    public function set_order_delivery_status() {
+        $data = json_decode(file_get_contents('php://input'), true);
+        $order_number = trim((string) ($data['order_number'] ?? ''));
+        $status = $data['status'] ?? 'delivered';
+        if ($order_number === '' || !in_array($status, ['pending', 'in_process', 'delivered'], true)) {
+            return $this->_json_out(['success' => false, 'message' => 'Número de orden o estatus inválido'], 400);
+        }
+
+        $user_id = $this->session->userdata('user_id');
+        $user_role = $this->session->userdata('role');
+        if (!$user_id) {
+            return $this->_json_out(['success' => false, 'message' => 'Sin sesión'], 401);
+        }
+
+        $this->db->where('order_number', $order_number)->where('status', 'approved');
+        if ($user_role === 'vendedor') $this->db->where('created_by', $user_id);
+        $order = $this->db->get('quotations')->row();
+        if (!$order) {
+            return $this->_json_out(['success' => false, 'message' => "No existe la solicitud de compra {$order_number}"], 404);
+        }
+
+        $this->db->where('id', $order->id)->update('quotations', [
+            'delivery_status' => $status,
+            'delivered_at' => $status === 'delivered' ? date('Y-m-d H:i:s') : null,
+            'delivered_by' => $status === 'delivered' ? $user_id : null,
+        ]);
+        $this->_json_out(['success' => true, 'message' => $status === 'delivered' ? "Se dio salida a la orden {$order_number}" : 'Estatus actualizado']);
     }
 
     public function get_order($id) {
@@ -1561,7 +1733,7 @@ class Api extends CI_Controller {
         if ($user_role === 'vendedor' && $user_id) {
             // Solo considerar clientes asignados a este vendedor
             $user_id_int = (int) $user_id;
-            $where_condition = " WHERE c.user_id = {$user_id_int} ";
+            $where_condition = " WHERE " . $this->Client_model->assigned_clause('c', $user_id_int) . " ";
         }
 
         // Obtener todos los clientes con inventario

@@ -2,6 +2,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Edit, FileText, Package, Download } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
+import ClientLink from '../components/common/ClientLink';
 
 import { generateProfessionalOrderExcel } from '../utils/excelGenerator';
 
@@ -124,7 +125,7 @@ const OrderView = () => {
                 <div className="card-body">
                     <div className="row">
                         <div className="col-md-6">
-                            <p className="mb-2"><strong>Cliente:</strong> {order.client_name}</p>
+                            <p className="mb-2"><strong>Cliente:</strong> <ClientLink clientId={order.client_id}>{order.client_name}</ClientLink></p>
                             {order.client_company && <p className="mb-2"><strong>Empresa:</strong> {order.client_company}</p>}
                             {order.client_email && <p className="mb-2"><strong>Email:</strong> {order.client_email}</p>}
                             {order.sold_to_company && <p className="mb-2"><strong>El cliente compró a:</strong> {order.sold_to_company}</p>}

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Save, ArrowLeft, Plus, Trash2, List, Calendar, User, Clock, CreditCard, MapPin, Tag, Image as ImageIcon, FileText, X, FileSpreadsheet } from 'lucide-react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Save, ArrowLeft, Plus, Trash2, List, Calendar, User, Clock, CreditCard, MapPin, Tag, Image as ImageIcon, FileText, X, FileSpreadsheet, Truck } from 'lucide-react';
 import { API_URL, BASE_URL } from '../config';
+import ClientLink from '../components/common/ClientLink';
 import { generateQuotationInvoiceExcel } from '../utils/excelGenerator';
 
 const TECHNICAL_NOTE_TEXT = "Esta cotización fue realizada en base a la poca información proporcionada por el cliente, se solicitó apoyo técnico a fábrica sin embargo estimado cliente le pedimos que cualquier duda la hagan antes de emitir la orden de compra, ya que no se aceptan cambios ni devoluciones por esta pieza.";
@@ -9,7 +10,11 @@ const TECHNICAL_NOTE_TEXT = "Esta cotización fue realizada en base a la poca in
 const QuotationForm = ({ readOnly = false }) => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const [searchParams] = useSearchParams();
     const [loading, setLoading] = useState(false);
+    // Contactos y equipos de la compañía seleccionada
+    const [clientContacts, setClientContacts] = useState([]);
+    const [clientEquipment, setClientEquipment] = useState([]);
     const [clients, setClients] = useState([]);
     const [brands, setBrands] = useState([]);
 
@@ -71,6 +76,7 @@ const QuotationForm = ({ readOnly = false }) => {
         brand: '',
         show_brand: true,
         equipment_data: '',
+        equipment_id: '',
 
         notes: '',
         status: 'draft',
@@ -177,6 +183,48 @@ const QuotationForm = ({ readOnly = false }) => {
         }
     };
 
+    const fetchClientExtras = async (clientId) => {
+        if (!clientId) {
+            setClientContacts([]);
+            setClientEquipment([]);
+            return;
+        }
+        try {
+            const [cRes, eRes] = await Promise.all([
+                fetch(`${API_URL}/get_client/${clientId}`, { credentials: 'include' }),
+                fetch(`${API_URL}/get_client_equipment/${clientId}`, { credentials: 'include' }),
+            ]);
+            const c = await cRes.json();
+            const e = await eRes.json();
+            setClientContacts(Array.isArray(c.contacts) ? c.contacts : []);
+            setClientEquipment(Array.isArray(e) ? e : []);
+        } catch (error) {
+            console.error('Error fetching client contacts/equipment:', error);
+        }
+    };
+
+    const selectContact = (contactId) => {
+        const c = clientContacts.find(x => String(x.id) === contactId);
+        if (!c) return;
+        setFormData(prev => ({
+            ...prev,
+            client_name: c.nombre,
+            client_email: c.email || '',
+            client_contact: c.telefono || ''
+        }));
+    };
+
+    const selectEquipment = (equipmentId) => {
+        const eq = clientEquipment.find(x => String(x.id) === equipmentId);
+        setFormData(prev => ({
+            ...prev,
+            equipment_id: equipmentId,
+            equipment_data: eq
+                ? [`${eq.tipo_equipo}: ${eq.marca} ${eq.modelo}`, `Serie: ${eq.numero_serie}`, eq.anio ? `Año: ${eq.anio}` : null].filter(Boolean).join(' / ')
+                : prev.equipment_data
+        }));
+    };
+
     const fetchQuotation = async () => {
         try {
             setLoading(true);
@@ -215,6 +263,7 @@ const QuotationForm = ({ readOnly = false }) => {
             // Fetch credit info if client is selected
             if (data.client_id) {
                 fetchClientCredit(data.client_id);
+                fetchClientExtras(data.client_id);
             }
         } catch (error) {
             console.error('Error fetching quotation:', error);
@@ -273,7 +322,17 @@ const QuotationForm = ({ readOnly = false }) => {
         setClientSearch(`${selectedClient.nombre} ${selectedClient.empresa ? `(${selectedClient.empresa})` : ''}`);
         setShowClientList(false);
         fetchClientCredit(selectedClient.id);
+        fetchClientExtras(selectedClient.id);
+        setFormData(prev => ({ ...prev, equipment_id: '' }));
     };
+
+    // "Nueva cotización" desde la ficha del cliente: /quotations/create?client_id=X
+    useEffect(() => {
+        const preset = searchParams.get('client_id');
+        if (id || !preset || formData.client_id || clients.length === 0) return;
+        const client = clients.find(c => String(c.id) === preset);
+        if (client) selectClient(client);
+    }, [clients]);
 
     // Update clientSearch when formData.client_id changes (e.g. during initial fetch)
     useEffect(() => {
@@ -572,6 +631,7 @@ const QuotationForm = ({ readOnly = false }) => {
                             </div>
                             <div className="col-md-6">
                                 <div className="position-relative mb-3">
+                                    <div className="input-group">
                                     <div className="form-floating">
                                         <input
                                             type="text"
@@ -586,6 +646,15 @@ const QuotationForm = ({ readOnly = false }) => {
                                             required
                                         />
                                         <label htmlFor="client_search">Cliente *</label>
+                                    </div>
+                                    {formData.client_id && (
+                                        <ClientLink
+                                            clientId={formData.client_id}
+                                            newTab
+                                            iconOnly
+                                            className="input-group-text px-3"
+                                        />
+                                    )}
                                     </div>
 
                                     {showClientList && !readOnly && (
@@ -647,6 +716,35 @@ const QuotationForm = ({ readOnly = false }) => {
                                     <label htmlFor="quotation_date">Fecha de Cotización *</label>
                                 </div>
                             </div>
+                            {clientContacts.length > 0 && (
+                                <div className="col-md-6">
+                                    <div className="form-floating mb-3">
+                                        <select
+                                            className="form-select"
+                                            id="client_contact_select"
+                                            value={String(clientContacts.find(c => c.nombre === formData.client_name)?.id || '')}
+                                            onChange={(e) => selectContact(e.target.value)}
+                                            disabled={readOnly}
+                                        >
+                                            {!clientContacts.some(c => c.nombre === formData.client_name) && <option value="">{formData.client_name || 'Seleccionar'}</option>}
+                                            {clientContacts.map(c => (
+                                                <option key={c.id} value={String(c.id)}>
+                                                    {c.nombre}{c.area ? ` – ${c.area}` : ''}{c.is_primary == 1 ? ' (principal)' : ''}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <label htmlFor="client_contact_select">Contacto que recibe la cotización</label>
+                                    </div>
+                                </div>
+                            )}
+                            {clientCreditInfo && (
+                                <div className="col-md-6 d-flex align-items-center mb-3">
+                                    <span className={`badge fs-6 ${clientCreditInfo.flete_autorizado == 1 ? 'bg-success' : 'bg-secondary'}`}>
+                                        <Truck size={16} className="me-2" />
+                                        Flete autorizado: {clientCreditInfo.flete_autorizado == 1 ? 'Sí (flete gratis)' : 'No'}
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Credit Information Display */}
@@ -870,6 +968,27 @@ const QuotationForm = ({ readOnly = false }) => {
 
                         {/* Datos del equipo proporcionado por el cliente */}
                         <div className="row">
+                            {clientEquipment.length > 0 && (
+                                <div className="col-md-6">
+                                    <div className="form-floating mb-3">
+                                        <select
+                                            className="form-select"
+                                            id="equipment_id"
+                                            value={formData.equipment_id ? String(formData.equipment_id) : ''}
+                                            onChange={(e) => selectEquipment(e.target.value)}
+                                            disabled={readOnly}
+                                        >
+                                            <option value="">Sin equipo registrado</option>
+                                            {clientEquipment.map(eq => (
+                                                <option key={eq.id} value={String(eq.id)}>
+                                                    {eq.marca} {eq.modelo} · Serie {eq.numero_serie}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <label htmlFor="equipment_id">Equipo del cliente</label>
+                                    </div>
+                                </div>
+                            )}
                             <div className="col-12">
                                 <div className="form-floating mb-3">
                                     <textarea
