@@ -12,6 +12,7 @@ const EMPTY_FORM = {
     origen: 'whats app',
     observaciones: '',
     indicaciones: '',
+    metodo_facturacion: '',
     status: 'active',
     // Contacto principal (solo al crear; después se administra en la ficha)
     nombre: '',
@@ -87,6 +88,7 @@ const ClientForm = () => {
                 origen: data.origen || '',
                 observaciones: data.observaciones || '',
                 indicaciones: data.indicaciones || '',
+                metodo_facturacion: data.metodo_facturacion || '',
                 status: data.status || 'active',
                 metodo_cotizacion: data.metodo_cotizacion || 'email',
                 portal_nombre: data.portal_nombre || '',
@@ -237,6 +239,12 @@ const ClientForm = () => {
                                         <div className="form-floating mb-3">
                                             <textarea className="form-control" id="indicaciones" name="indicaciones" style={{ height: '90px' }} value={formData.indicaciones} onChange={handleChange} placeholder="Indicaciones" />
                                             <label htmlFor="indicaciones">Indicaciones de la compañía (una por línea; ej. "Requiere siempre 2 facturas impresas")</label>
+                                        </div>
+                                    </div>
+                                    <div className="col-12">
+                                        <div className="form-floating mb-3">
+                                            <textarea className="form-control" id="metodo_facturacion" name="metodo_facturacion" style={{ height: '90px' }} value={formData.metodo_facturacion} onChange={handleChange} placeholder="Método de facturación" />
+                                            <label htmlFor="metodo_facturacion">Método de facturación (FDP, uso del CFDI, clave SAT especial requerida por el cliente…)</label>
                                         </div>
                                     </div>
                                 </div>

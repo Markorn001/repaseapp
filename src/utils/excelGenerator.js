@@ -408,11 +408,19 @@ export const generateQuotationInvoiceExcel = async (quotation, empresaEmisora) =
     setValue(worksheet.getCell(`B${r}`), quotation.rfc || 'RFC sin registro en sistema');
     r++;
 
+    // Método de facturación (texto libre de la ficha del cliente: FDP, uso del CFDI, claves SAT…)
+    setLabel(worksheet.getCell(`A${r}`), 'MÉTODO DE FACTURACIÓN');
+    worksheet.getCell(`A${r}`).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+    worksheet.mergeCells(`B${r}:G${r}`);
+    const metodoFact = (quotation.metodo_facturacion || '').trim();
+    setValue(worksheet.getCell(`B${r}`), metodoFact);
+    worksheet.getRow(r).height = Math.max(28, metodoFact.split('\n').length * 15);
+    r++;
+
     // Campos a capturar por el vendedor (etiqueta azul + nota de ayuda a la derecha)
     const fields = [
         ['FORMA DE PAGO DEL CLIENTE', 'En caso de que sea a crédito, menciona a cuántos días es el crédito (15 o 30 días).'],
         ['EL CLIENTE DEPOSITÓ ALGÚN IMPORTE', 'En caso de que la respuesta sea sí, indica de cuánto y en qué moneda.'],
-        ['USO DEL CFDI', 'Pregúntale a tu cliente para poner la adecuada.'],
         ['COMENTARIOS PARA EL PDF DE LA FACTURA', 'Recuerda que aquí va la orden de Repase y la orden del cliente.'],
         ['MONEDA', 'En la que se va a emitir la factura.']
     ];

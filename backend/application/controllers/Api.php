@@ -394,6 +394,7 @@ class Api extends CI_Controller {
             'origen' => $data['origen'] ?? 'whats app',
             'observaciones' => $data['observaciones'] ?? '',
             'indicaciones' => $data['indicaciones'] ?? '',
+            'metodo_facturacion' => $data['metodo_facturacion'] ?? null,
             'shipping_address_1' => $data['shipping_address_1'] ?? '',
             'shipping_address_2' => $data['shipping_address_2'] ?? '',
             'preferred_shipping_address' => $data['preferred_shipping_address'] ?? 1,

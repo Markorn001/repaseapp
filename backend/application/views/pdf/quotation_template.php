@@ -413,10 +413,10 @@ function format_phone_number($phone) {
             <table class="table table-borderless" style="margin: 0; border-spacing: 0;">
               <tbody>
                 <tr style="margin: 0; padding: 0;">
-                  <td style="width: 30px; vertical-align: top; font-weight: bold; color: #1D1D1B; margin: 0; padding: 0;">A.</td>
+                  <td style="width: 30px; vertical-align: top; font-weight: bold; color: #1D1D1B; margin: 0; padding: 0;"><span style="background-color: #FEC422; font-weight: bold; padding: 1px 4px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact;">A.</span></td>
                   <td style="color: #1D1D1B; font-size: 0.9em; margin: 0; padding: 0;">
-                    Los precios están basados en las cantidades solicitadas. Cualquier cambio en las cantidades requerirá revisión de la oferta. 
-                    Para embarques consolidados se requiere pago por adelantado.
+                    <span style="background-color: #FEC422; font-weight: bold; padding: 1px 4px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact;">Los precios están basados en las cantidades solicitadas. Cualquier cambio en las cantidades requerirá revisión de la oferta.
+                    Para embarques consolidados se requiere pago por adelantado.</span>
                   </td>
                 </tr>
                 <tr style="margin: 0; padding: 0;">
@@ -513,7 +513,7 @@ function format_phone_number($phone) {
               <strong>•</strong> Todos los precios están sujetos a cambio sin previo aviso.
             </p>
             <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 8px;">
-              <strong>•</strong> La cotización es válida por <?php echo $quotation->validity_days; ?> días hábiles.
+              <strong>•</strong> <span style="background-color: #FEC422; font-weight: bold; padding: 1px 4px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact;">La cotización es válida por <?php echo $quotation->validity_days; ?> días hábiles.</span>
             </p>
             <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 8px;">
               <strong>•</strong> Los términos de pago se establecen al momento de la orden.
@@ -524,7 +524,7 @@ function format_phone_number($phone) {
               <strong>•</strong> Garantía según especificaciones del fabricante.
             </p>
             <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 8px;">
-              <strong>•</strong> Certificados de calidad disponibles bajo solicitud.
+              <strong>•</strong> <span style="background-color: #FEC422; font-weight: bold; padding: 1px 4px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact;">Certificados de calidad disponibles bajo solicitud previa únicamente.</span>
             </p>
             <p style="color: #1D1D1B; font-size: 0.9em; margin-bottom: 8px;">
               <strong>•</strong> Sin número de parte no hay cambios ni garantías.

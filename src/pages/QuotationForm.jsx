@@ -42,15 +42,17 @@ const QuotationForm = ({ readOnly = false }) => {
             const quotation = await res.json();
 
             let rfc = 'RFC sin registro en sistema';
+            let metodo_facturacion = '';
             if (quotation.client_id) {
                 try {
                     const cRes = await fetch(`${API_URL}/get_client/${quotation.client_id}`, { credentials: 'include' });
                     const client = await cRes.json();
                     if (client && client.rfc) rfc = client.rfc;
+                    metodo_facturacion = (client && client.metodo_facturacion) || '';
                 } catch { /* sin RFC */ }
             }
 
-            await generateQuotationInvoiceExcel({ ...quotation, rfc }, emp ? emp.name : '');
+            await generateQuotationInvoiceExcel({ ...quotation, rfc, metodo_facturacion }, emp ? emp.name : '');
         } catch (error) {
             console.error('Error al generar Excel:', error);
             alert('Error al generar el archivo Excel');

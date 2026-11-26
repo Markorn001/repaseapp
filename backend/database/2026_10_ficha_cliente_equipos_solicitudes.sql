@@ -55,6 +55,11 @@ SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA 
   'ALTER TABLE clients ADD COLUMN indicaciones TEXT NULL', 'DO 0');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
+SET @c = 'metodo_facturacion';
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @t AND COLUMN_NAME = @c) = 0,
+  'ALTER TABLE clients ADD COLUMN metodo_facturacion TEXT NULL COMMENT ''FDP, uso CFDI, claves SAT requeridas''', 'DO 0');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
 -- Contactos de la compañía
 CREATE TABLE IF NOT EXISTS client_contacts (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -131,10 +136,10 @@ SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA 
   'ALTER TABLE quotations ADD COLUMN delivered_by INT NULL', 'DO 0');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
--- ---------- Verificación (debe mostrar 12 columnas y 3 tablas) ----------
+-- ---------- Verificación (debe mostrar 13 columnas y 3 tablas) ----------
 SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
 WHERE TABLE_SCHEMA = DATABASE()
-  AND ((TABLE_NAME = 'clients' AND COLUMN_NAME IN ('tipo_cliente','metodo_cotizacion','portal_nombre','portal_url','portal_usuario','portal_password','flete_autorizado','indicaciones'))
+  AND ((TABLE_NAME = 'clients' AND COLUMN_NAME IN ('tipo_cliente','metodo_cotizacion','portal_nombre','portal_url','portal_usuario','portal_password','flete_autorizado','indicaciones','metodo_facturacion'))
     OR (TABLE_NAME = 'quotations' AND COLUMN_NAME IN ('equipment_id','delivery_status','delivered_at','delivered_by')));
 
 SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES

@@ -93,6 +93,8 @@ const ResumenTab = ({ client, equipment, onTab, onAddContact }) => {
                             <span>{client.vendedores.length ? client.vendedores.map(v => v.full_name || v.username).join(', ') : '-'}</span></div>
                         <div className="cp-info-row"><span className="cp-label">Tipo de cliente</span><span>{client.tipo_cliente || '-'}</span></div>
                         <div className="cp-info-row"><span className="cp-label">Origen del cliente</span><span>{client.origen || '-'}</span></div>
+                        <div className="cp-info-row"><span className="cp-label">Método de facturación</span>
+                            <span style={{ whiteSpace: 'pre-line' }}>{client.metodo_facturacion || '-'}</span></div>
                         {indicaciones.length > 0 && (
                             <div className="cp-note mt-3">
                                 <div className="fw-semibold mb-1" style={{ color: '#b8860b' }}>Indicaciones de la compañía</div>
